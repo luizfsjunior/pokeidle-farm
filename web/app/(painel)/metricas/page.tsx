@@ -5,6 +5,7 @@ import { LdBlock } from "@/components/Loading";
 import { ErrorNote, PageHeader } from "@/components/Page";
 import { usePanel } from "@/lib/query/hooks";
 import type { Account, MetricDef } from "@/lib/types";
+import { DbUsageCard } from "./DbUsage";
 import { Explorer } from "./Explorer";
 
 async function loadMetricOptions(supabase: SupabaseClient) {
@@ -29,7 +30,10 @@ export default function MetricsPage() {
     <>
       <PageHeader title="Métricas" />
       <ErrorNote message={d?.err} />
-      {d ? <Explorer defs={d.defs} accounts={d.accounts} hunts={d.hunts} /> : <LdBlock h={420} />}
+      <div className="stack">
+        {d ? <Explorer defs={d.defs} accounts={d.accounts} hunts={d.hunts} /> : <LdBlock h={420} />}
+        <DbUsageCard />
+      </div>
     </>
   );
 }

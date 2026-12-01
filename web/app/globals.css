@@ -1105,3 +1105,10 @@ button.danger:disabled { opacity: .5; }
 /* Bosses automáticos (épico C5) */
 .auto-boss { margin-bottom: 1rem; }
 .auto-boss-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: .6rem 1rem; }
+
+/* card "Banco" na página Métricas (épico 0, tarefa 0.4) */
+.db-usage-total .bar { height: 10px; border-radius: 5px; }
+.db-usage-total .bar > span { border-radius: 5px; }
+.db-usage-total p { margin: .5rem 0 0; }
+.db-usage-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
+.db-usage-grid table { min-width: 0; }

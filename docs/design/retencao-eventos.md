@@ -108,3 +108,14 @@ não consegue gravar as colunas novas de `kill_minute`: os minutos ficam no buff
 
 Verificação: `supabase/tests/bolas_por_minuto_test.sql` grava as mesmas bolas como eventos numa conta e como
 `kill_minute` em outra e exige as mesmas métricas e a mesma última chance; e confere o que o prune guarda.
+
+## 01/12: card "Banco"
+
+Épico 0, tarefa 0.4. A página **Métricas** ganhou um card "Banco" com o tamanho atual contra os 500 MB do plano grátis
+(verde até 70%, amarelo até 85%, vermelho acima), as 6 maiores tabelas e os 6 tipos de evento mais gravados nas
+últimas 24 h. Os dados vêm de `db_usage()` (migration `20261201160000_uso_do_banco.sql`, security definer, sem dado
+de conta). A soma do tamanho por tipo na `events` inteira levava ~2 s, por isso o card conta só as linhas de 24 h,
+que é o que faz o banco crescer.
+
+Resultado do épico 0: em 26/11, 390 MB; depois do worker novo e de dois `VACUUM FULL`, 190 MB em 01/12 (`events` 113 MB,
+~11 mil eventos por dia). A tarefa 0.3 (`market_pokemon_sales`) saiu no épico B (`20261127100000_preco_justo_pokemon.sql`).
