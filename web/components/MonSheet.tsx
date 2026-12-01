@@ -7,6 +7,7 @@ import { dateTime, num } from "@/lib/format";
 import {
   BAND_PT, RARITY_PT, bandOf, qualityPercentile, tierIvSum, tierPotency, tierQuality, gradeWithLineage, isLegendary, loadAncestors, loadGameRules, loadSpeciesInfo,
   type Stat, RULES_VERSION } from "@/lib/pokemon";
+import type { EvoPath } from "@/lib/evolve";
 import type { MonPrice } from "@/lib/prices";
 import type { Mon } from "@/lib/profile";
 import { usePanel } from "@/lib/query/hooks";
@@ -25,8 +26,9 @@ function caughtLabel(v: unknown): string | null {
  * A ficha de um pokémon da conta, como a do jogo: nota e faixa, potência, qualidade e IV, os stats,
  * os tipos (fraquezas e forças), o alcance no PvP, os golpes e a evolução (docs/design/ficha-pokemon.md).
  */
-export function MonSheet({ mon, atlas, looktypes, active, onClose, children, price }: {
+export function MonSheet({ mon, atlas, looktypes, active, onClose, children, price, paths }: {
   price?: MonPrice | null; // undefined: a página não carrega preço; null: a espécie não tem vendas
+  paths?: EvoPath[] | null; // undefined: a página não carrega; null: o Mercado não aceita este pokémon
   mon: Mon;
   atlas: Atlas | null;
   looktypes: Map<number, number>;
@@ -114,6 +116,7 @@ export function MonSheet({ mon, atlas, looktypes, active, onClose, children, pri
           )}
 
           {price !== undefined && <MarketPrice p={price} />}
+          {paths !== undefined && <EvolveProfit paths={paths} />}
 
           {children}
 
@@ -204,6 +207,72 @@ function MarketPrice({ p }: { p: MonPrice | null }) {
           Raridade: <strong>top {num(p.top_pct)}%</strong> da nota entre {num(p.species_sales)} vendidos da espécie.
         </p>
       )}
+    </section>
+  );
+}
+
+const PATH_PT = { keep: "Vender como está", evolve: "Evoluir", mega: "Megaevoluir" } as const;
+
+/**
+ * Lucro por caminho (docs/design/lucro-evoluir-e-forca-por-gema.md): o líquido de vender o destino, menos as
+ * pedras e os fragmentos pelo preço de hoje, contra vender como está.
+ */
+function EvolveProfit({ paths }: { paths: EvoPath[] | null }) {
+  if (paths === null) {
+    return (
+      <section className="mon-price">
+        <h3>Evoluir compensa?</h3>
+        <p className="muted small">O Mercado só aceita pokémon de nível 50+ e nota 3,5+ (ou shiny, ou P5).</p>
+      </section>
+    );
+  }
+  const moves = paths.filter((p) => p.path !== "keep");
+  if (moves.length === 0) return null;
+  const keep = paths.find((p) => p.path === "keep");
+  return (
+    <section className="mon-price">
+      <h3>Evoluir compensa?</h3>
+      <div className="table-scroll">
+        <table className="evo-profit">
+          <thead><tr><th>Caminho</th><th className="r">Custo</th><th className="r">Líquido</th><th className="r">A mais</th></tr></thead>
+          <tbody>
+            {keep && (
+              <tr>
+                <td>{PATH_PT.keep}</td>
+                <td className="r num">—</td>
+                <td className="r num">{keep.confidence === "ok" ? `💎 ${num(keep.fair_net)}` : <span className="muted" title={`${num(keep.sales)} vendas parecidas`}>poucas ref.</span>}</td>
+                <td className="r num">—</td>
+              </tr>
+            )}
+            {moves.map((p) => (
+              <tr key={`${p.path}-${p.target_id}`}>
+                <td>
+                  {PATH_PT[p.path]}: <b>{p.target_name ?? `#${p.target_id}`}</b>
+                  {!p.level_ok && p.need_level != null && <span className="muted small"> · precisa Nv {num(p.need_level)}</span>}
+                </td>
+                <td className="r num" title={p.costs.map((c) => `${c.qty}× ${c.name} a ${c.unit == null ? "?" : num(c.unit)}`).join(" + ")}>
+                  {p.cost == null ? "?" : `💎 ${num(p.cost)}`}
+                </td>
+                <td className="r num">
+                  {p.confidence === "ok" ? `💎 ${num(p.fair_net)}` : (
+                    <span className="muted" title={p.fair != null ? `o que há sugere ~${num(p.fair)} brutas` : "nenhuma venda parecida"}>
+                      {p.sales === 0 ? "sem vendas" : `${num(p.sales)} vendas`}
+                    </span>
+                  )}
+                </td>
+                <td className={`r num ${p.gain == null ? "muted" : p.gain > 0 ? "good-text" : "tone-bad"}`}>
+                  {p.gain == null ? "—" : `${p.gain > 0 ? "+" : ""}${num(p.gain)}`}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted" style={{ margin: ".4rem 0 0" }}>
+        Líquido: o preço justo do destino (mesmo shiny, potência, nível e TMs) depois da comissão. Custo: 1 pedra do tipo
+        por evolução e 10 fragmentos de Mega Stone (shiny pede o fragmento shiny), pelo preço de hoje. &quot;A mais&quot; só sai
+        com 5 vendas parecidas do destino. A pedra da mega não volta.
+      </p>
     </section>
   );
 }
