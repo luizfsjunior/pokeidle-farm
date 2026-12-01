@@ -303,6 +303,10 @@ class SupabaseStore:
         )
         return {int(r["pokemon_id"]) for r in res.data or []}
 
+    async def pokemon_prices(self, account_id: UUID) -> dict[int, dict[str, Any]]:
+        res = await self._db.rpc("pokemon_prices", {"p_account_id": str(account_id)}).execute()
+        return {int(r["pokemon_id"]): r for r in res.data or [] if r.get("pokemon_id") is not None}
+
     async def market_reference(self) -> dict[str, dict[str, Any]]:
         res = await self._db.rpc("market_reference", {}).execute()
         out: dict[str, dict[str, Any]] = {}

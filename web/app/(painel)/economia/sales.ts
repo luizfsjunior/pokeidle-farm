@@ -76,11 +76,23 @@ function describe(e: MarketEvent): { text: string; tone?: "error" | "muted" } {
   const d = (e.data ?? {}) as Record<string, unknown>;
   const input = (d.input ?? {}) as Record<string, unknown>;
   if (e.type.startsWith("action.")) {
-    const what = d.action === "market.criar"
-      ? `anunciar ${num(Number(input.qtd))}× item ${input.itemId} a ${num(Number(input.preco))} ${input.moeda === "gold" ? "ouro" : "gemas"}`
+    const coin = input.moeda === "gold" ? "ouro" : "gemas";
+    const what = d.action === "market.criar" && input.tipo === "pokemon"
+      ? `anunciar o pokémon ${input.pokemonId} a ${num(Number(input.preco))} ${coin} por ${num(Number(input.dias))} dia(s)`
+      : d.action === "market.criar"
+      ? `anunciar ${num(Number(input.qtd))}× item ${input.itemId} a ${num(Number(input.preco))} ${coin}`
       : d.action === "market.cancelar" ? `cancelar o anúncio ${input.id}` : "ler os anúncios";
     if (e.type === "action.sent") return { text: `Mandou ${what}`, tone: d.action === "market.meus" ? "muted" : undefined };
     return { text: `Não mandou ${what}: ${String(d.reason ?? "falhou")}`, tone: "error" };
+  }
+  if (e.type === "seller.would" && input.tipo === "pokemon") {
+    const who = `${String(d.name ?? `pokémon ${input.pokemonId}`)}${d.level != null ? ` Nv ${num(Number(d.level))}` : ""}`;
+    return {
+      text: `Simulação: anunciaria ${who} a ${num(Number(input.preco))} gemas por ${num(Number(input.dias))} dia(s) (justo ${num(Number(d.fair))}, entra ${num(Number(d.net))})`,
+    };
+  }
+  if (e.type === "seller.would" && d.reason === "protegido") {
+    return { text: `Simulação: tiraria da vitrine o pokémon ${String(d.pokemon_id)} (protegido)` };
   }
   if (e.type === "seller.would") return { text: `Simulação: faria ${String(d.action)} (${noticeSummary(input)})` };
   if (e.type === "seller.failed") return { text: `Falhou ${String(d.action)}: ${String(d.reason)}`, tone: "error" };

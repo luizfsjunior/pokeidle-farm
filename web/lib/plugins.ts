@@ -30,6 +30,10 @@ export const PLUGIN_INFO: Record<string, PluginInfo> = {
     label: "Bosses automáticos",
     hint: "Luta no boss do prêmio escolhido enquanto houver Boss Token. Começa em ensaio (dry_run): só registra. A página Bosses mostra o que ele faria.",
   },
+  pokemon_seller: {
+    label: "Venda de pokémon",
+    hint: "Anuncia pelo preço justo os pokémon que valem (nunca protegidos, nunca abaixo do rápido). Começa em ensaio (dry_run): só registra, na página Economia.",
+  },
   // card próprio (NotifierEditor): um interruptor por tipo de aviso e o aviso de teste
   notifier: { label: "Avisos no Discord", hint: "Shiny, captura rara, drop raro, queda, rank e nível.", alwaysOn: true, activeKey: true },
 };

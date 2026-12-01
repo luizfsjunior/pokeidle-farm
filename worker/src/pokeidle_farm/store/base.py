@@ -199,6 +199,11 @@ class Store(Protocol):
         automáticos (shiny, equipe, Coleção) não estão na tabela: saem de `protection.reasons`."""
         ...
 
+    async def pokemon_prices(self, account_id: UUID) -> dict[int, dict[str, Any]]:
+        """Preço justo de cada pokémon da conta (função `pokemon_prices`, épico B): {pokemon_id:
+        {"fair", "quick", "patient", "sales", "confidence", ...}}. Só os que têm alguma venda."""
+        ...
+
     async def rank_hunt_stats(self, account_id: UUID, since: datetime) -> list[HuntStats]:
         """Por hunt, desde `since`: abates e minutos ativos e a última chance de captura."""
         ...

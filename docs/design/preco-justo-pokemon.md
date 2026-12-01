@@ -58,4 +58,5 @@ pokémon comum não compensa vender: o que vale é shiny, P5 e nível alto.
 
 - B5: lucro vendendo como está, evoluindo ou megaevoluindo (custo das pedras de `market_reference`).
 - B6: "força por gema" e a tabela de itens (menor preço, média de 7 dias, estoque, teto).
-- B7 (depois dos protegidos, C1): o seller anuncia pokémon pelo preço justo, nunca abaixo do rápido.
+- B7 (depois dos protegidos, C1): o seller anuncia pokémon pelo preço justo, nunca abaixo do rápido. Feito em 01/12:
+  plugin `pokemon_seller`, ver `seller-de-pokemon.md`.
