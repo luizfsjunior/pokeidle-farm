@@ -61,6 +61,22 @@ Hoje quase nada passa: os pokémon de nível alto estão na equipe ou são o ini
 nível 50+ ficam abaixo da nota 3,5 ou valem 5 a 10 gemas. O plugin fica pronto para quando aparecer um P4/P5 de
 nota alta fora da equipe. Para ver o que ele faria, ligue em ensaio e olhe a página Economia.
 
+## "Vender o Depot" anuncia antes (01/12)
+
+O botão "Vender o Depot" vende por ouro tudo que está no Depot. Para não levar quem vale mais no Mercado, o comando
+`depot.sell`, com a Venda de pokémon ligada, roda antes um ciclo só com os pokémon do Depot e sem o limite por
+ciclo (`list_now`):
+
+1. quem vale o Mercado é anunciado na hora (até a vitrine encher ou faltar Coins);
+2. quem foi anunciado e ainda aparece no Depot vai para a Coleção, para a venda por ouro não levar;
+3. quem vale o Mercado e não foi anunciado (vitrine cheia, sem Coins, recusado, tentado há pouco, ou tudo em
+   ensaio) faz o comando falhar com `market_waiting` e nada é vendido. O painel mostra "Vender assim mesmo", que
+   manda `force_market: true`;
+4. sem conseguir ler protegidos, preços ou os próprios anúncios, o comando também não vende (fail closed).
+
+Com a Venda de pokémon desligada, o botão vende como antes. A config de 01/12 nas 4 contas: ciclo de 15 min, 3 por
+ciclo, 10 na vitrine.
+
 ## Fora daqui
 
 - Reprecificar: o anúncio de pokémon só muda de preço a cada 30 min e a estadia já está paga; se não vender, ele

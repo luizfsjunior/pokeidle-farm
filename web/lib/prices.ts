@@ -93,3 +93,14 @@ export async function loadListingVerdicts(sb: SupabaseClient): Promise<ListingVe
     power_per_gem: r.power != null && Number(r.price) > 0 ? Number(r.power) / Number(r.price) : null,
   }));
 }
+
+/**
+ * Parece valer o Mercado pela regra da Venda de pokémon (worker plugins/pokemon_seller.py): nível ≥ 50 e nota ≥ 3,5
+ * (mínimo do jogo), preço justo com 5+ vendas parecidas e 50+ gemas líquidas. É uma estimativa para o painel: quem
+ * decide é o worker, que também confere protegidos, vitrine e Coins.
+ */
+export function worthMarket(m: { level?: number | null; grade?: number | null }, p: MonPrice | null | undefined): boolean {
+  if (!p || p.fair == null || p.confidence !== "ok") return false;
+  if ((m.level ?? 0) < 50 || (m.grade ?? 0) < 3.5) return false;
+  return (p.fair_net ?? p.fair * 0.87) >= 50;
+}

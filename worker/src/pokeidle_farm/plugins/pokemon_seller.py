@@ -85,6 +85,7 @@ class PokemonSellerPlugin(Plugin):
         self._mine: list[dict[str, Any]] | None = None
         self._mine_event = asyncio.Event()
         self._task: asyncio.Task[None] | None = None
+        self._lock = asyncio.Lock()  # o ciclo da hora e o "Vender o Depot" não correm juntos
 
     async def start(self, ctx: PluginContext) -> None:
         await super().start(ctx)
@@ -118,7 +119,8 @@ class PokemonSellerPlugin(Plugin):
         await self.sleep(60)  # deixa o welcome e a primeira sincronização da coleção chegarem
         while True:
             try:
-                await self.cycle()
+                async with self._lock:
+                    await self.cycle()
             except Exception as exc:  # um ciclo com erro não derruba o plugin
                 self.ctx.log.warning("pokemon_seller: ciclo falhou (%s)", exc)
             await self.sleep(self.cfg.interval_min * 60)
@@ -135,12 +137,25 @@ class PokemonSellerPlugin(Plugin):
             return None
         return self._mine
 
-    async def _skip(self, why: str) -> None:
+    async def _skip(self, why: str) -> dict[str, Any]:
         await self.ctx.actions.note(
             "seller.pokemon_plan", {"dry_run": self.cfg.dry_run, "skipped": why}
         )
+        return {"listed": [], "on_market": [], "waiting": [], "skipped": why}
 
-    async def cycle(self) -> None:
+    async def list_now(self, only: set[int]) -> dict[str, Any]:
+        """Antes do "Vender o Depot": anuncia já, sem o limite por ciclo, os pokémon de `only` (o
+        Depot) que valem o Mercado. Devolve `listed` (anunciados) e `waiting` (valiam, mas não
+        couberam na vitrine, faltou Coins ou o jogo recusou), para o comando não vendê-los por ouro."""
+        async with self._lock:
+            res = await self.cycle(only=only, per_cycle=MAX_POKEMON_LISTED)
+        if self.cfg.dry_run:  # em ensaio nada foi anunciado: os candidatos continuam no Depot
+            res = {**res, "listed": [], "waiting": [*res["listed"], *res["waiting"]]}
+        return res
+
+    async def cycle(
+        self, only: set[int] | None = None, per_cycle: int | None = None
+    ) -> dict[str, Any]:
         if not self.profile.ready:
             return await self._skip("sem estado da conta")
         try:
@@ -179,10 +194,10 @@ class PokemonSellerPlugin(Plugin):
             listed.pop(pid, None)
             n_listings -= 1
 
-        decisions = self.decide(manual, prices, set(listed))
+        decisions = self.decide(manual, prices, set(listed), only=only)
         chosen = [d for d in decisions if d["decision"] == "vender"]
         room = min(
-            self.cfg.per_cycle,
+            per_cycle or self.cfg.per_cycle,
             self.cfg.max_listed - len(listed),
             MAX_LISTINGS - n_listings,
         )
@@ -225,11 +240,28 @@ class PokemonSellerPlugin(Plugin):
                 "cancelled": cancelled,
                 # nível ≥ o do Mercado: poucos (a maioria da coleção fica abaixo e nem entra)
                 "pokemon": decisions[:30],
+                **({"depot": True} if only is not None else {}),
             },
         )
+        # tentado há pouco também vale o Mercado (foi candidato): não vai por ouro sem a pessoa ver
+        return {
+            "listed": [d["pokemon_id"] for d in chosen if d["decision"] == "anunciado"],
+            "on_market": [d["pokemon_id"] for d in decisions if d["decision"] == "ja_anunciado"],
+            "waiting": [
+                d["pokemon_id"]
+                for d in decisions
+                if d["decision"] not in ("anunciado", "ja_anunciado")
+                and (d in chosen or d["decision"] == "tentado_ha_pouco")
+            ],
+        }
 
     def decide(
-        self, manual: set[int], prices: dict[int, dict[str, Any]], listed: set[int]
+        self,
+        manual: set[int],
+        prices: dict[int, dict[str, Any]],
+        listed: set[int],
+        *,
+        only: set[int] | None = None,
     ) -> list[dict[str, Any]]:
         """Uma linha por pokémon da conta que não está de fora logo de cara, com a decisão:
         `vender` (candidato, em ordem de líquido) ou o motivo de não vender."""
@@ -254,6 +286,8 @@ class PokemonSellerPlugin(Plugin):
             try:
                 pid = int(key)
             except (TypeError, ValueError):
+                continue
+            if only is not None and pid not in only:
                 continue
             level = mon.get("level")
             grade = mon.get("nota")

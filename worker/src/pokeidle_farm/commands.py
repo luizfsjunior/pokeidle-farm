@@ -52,7 +52,8 @@ MAX_FARM_ACCOUNTS = 4  # Termos, seção 5: 4 por pessoa; a pessoal também roda
 # quanto o comando do painel espera o jogo mostrar o efeito (conta-v2.md, seção 2)
 CONFIRM_TIMEOUT_S = 4.0
 # comandos que demoram mais que o teto geral do CommandLoop
-LONG_TIMEOUTS_S = {"team.apply": 300.0}
+# o depot.sell pode anunciar até 10 pokémon antes (1 a cada 11 s); o melhor captor simula 30 lutas
+LONG_TIMEOUTS_S = {"team.apply": 300.0, "depot.sell": 240.0, "captor.rank": 120.0}
 # o que ninguém além do team.apply manda enquanto ele monta a equipe
 APPLY_HOLDS = ("hunt.select", "centro.ir", "centro.curar", "team.move", "team.active", "auto.set")
 APPLY_OWNER = "team_apply"
@@ -626,6 +627,10 @@ class Supervisor:
                 )
             if not depot:
                 return {"sold": 0, "detail": "só havia protegidos no Depot", "protected": guard}
+        market = await self._depot_to_market(acc, depot, force=p.force_market)
+        depot = in_depot()
+        if not depot:
+            return {"sold": 0, "detail": "o Depot foi todo para o Mercado", **market}
         ids = {m.get("id") for m in depot.values()}
         session = self.live[acc.id].session
         since = time.monotonic()
@@ -644,7 +649,46 @@ class Supervisor:
         sale = sold() or {}
         for pid in ids:  # vendidos: fora da coleção que os próximos comandos leem
             mons.pop(pid, None)
-        return {**out, "sold": sale.get("qtd", len(ids)), "gold": sale.get("ganho")}
+        return {**out, "sold": sale.get("qtd", len(ids)), "gold": sale.get("ganho"), **market}
+
+    async def _depot_to_market(
+        self, acc: AccountRecord, depot: dict[Any, dict[str, Any]], *, force: bool
+    ) -> dict[str, Any]:
+        """Antes de vender o Depot por ouro, o que vale o Mercado vai para lá (plugin pokemon_seller,
+        se ligado). Quem foi anunciado e ainda aparece no Depot vai para a Coleção, para a venda por
+        ouro não levar. Quem vale o Mercado e não coube (vitrine cheia, sem Coins) faz o comando
+        falhar, a não ser com `force_market`: a pessoa decide se vende por ouro assim mesmo."""
+        live = self.live.get(acc.id)
+        plugins = getattr(live.session, "plugins", None) if live else None
+        seller = (
+            getattr(plugins, "running", {}).get("pokemon_seller") if plugins is not None else None
+        )
+        if seller is None or not hasattr(seller, "list_now"):
+            return {}
+        # o plugin fala em int; a coleção usa a chave do jogo
+        key = {int(pid): pid for pid in depot}
+        res = await seller.list_now(set(key))
+        if res.get("skipped") and not force:
+            raise CommandError(
+                f"não deu para conferir quem vale o Mercado ({res['skipped']}): nada vendido. "
+                "Tente de novo ou venda assim mesmo"
+            )
+        hold = [
+            key[pid] for pid in [*res.get("listed", []), *res.get("on_market", [])] if pid in key
+        ]
+        if hold:
+            await self._set_place(acc, dict.fromkeys(hold, "colecao"))
+        waiting = res.get("waiting", [])
+        if waiting and not force:
+            names = ", ".join(
+                str(depot.get(key.get(pid), {}).get("nome") or pid) for pid in waiting[:5]
+            )
+            raise CommandError(
+                f"market_waiting: {len(waiting)} pokémon do Depot valem o Mercado e não foram "
+                f"anunciados agora ({names}); {len(res.get('listed', []))} anunciado(s). "
+                "Nada vendido por ouro"
+            )
+        return {"market_listed": res.get("listed", []), "market_waiting": waiting}
 
     async def _hunt_select(self, acc: AccountRecord, params: dict[str, Any]) -> dict[str, Any]:
         """Hunt escolhida pelo painel, travada por `hours` (plugin hunt_hold; painel-fase-3.md)."""
@@ -1063,6 +1107,8 @@ class DepotSellParams(BaseModel):
 
     expected: int = Field(ge=0)  # quantos o painel mostrou: não vende se o Depot cresceu
     allow_shiny: bool = False  # ignorado desde o épico C1: shiny é protegido e vai para a Coleção
+    # vende por ouro também os que valem o Mercado e não couberam na vitrine (a pessoa confirmou)
+    force_market: bool = False
 
 
 class HuntSelectParams(BaseModel):
