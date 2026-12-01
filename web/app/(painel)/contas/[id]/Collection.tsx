@@ -187,7 +187,7 @@ export function Collection({ accountId, profile, atlas, looktypes, training = fa
                       {m.iv_sum != null && <span className={`mini-selo tier-${tierIvSum(m.iv_sum)}`}>IV {m.iv_sum}</span>}
                       {m.potency != null && <span className={`mini-selo tier-${tierPotency(m.potency)}`}>P{m.potency}</span>}
                       {priceOf(m) != null && <span className="mini-selo" title="Preço justo no Mercado, em gemas">💎 {num(priceOf(m)!, { compact: true })}</span>}
-                      {manual?.has(m.id) || m.shiny
+                      {reasonsOf(m, manual).length > 0
                         ? <span className="mini-selo selo-protegido" title={`Protegido: ${reasonsText(reasonsOf(m, manual))}`} aria-label="protegido">🔒</span>
                         : null}
                     </span>
