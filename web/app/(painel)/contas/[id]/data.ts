@@ -29,7 +29,7 @@ export async function loadAccount(supabase: SupabaseClient, id: string) {
     supabase.from("commands").select("*").eq("account_id", id).order("created_at", { ascending: false }).limit(20),
     loadProfiles(supabase, [id]),
     lastEvent(supabase, id, "outland.potential"),
-    loadAllHunts<HuntOption>(supabase, "slug, name, level"),
+    loadAllHunts<HuntOption & { species_id: number }>(supabase, "slug, name, level, species_id"),
     loadActiveCapture(supabase, id),
     supabase.from("account_profile_daily").select("day, level, xp, gold, gems, diamonds, pokemon_count, dex_caught")
       .eq("account_id", id).order("day", { ascending: true }).limit(90),
@@ -44,7 +44,8 @@ export async function loadAccount(supabase: SupabaseClient, id: string) {
   const itemIds = profile ? Object.keys(profile.items).map(Number).filter(Number.isFinite) : [];
 
   const [rank, gemsPlanRes, progressRes, looktypes, itemsRes] = await Promise.all([
-    rankOn ? rankSummary(supabase, id) : Promise.resolve(null),
+    // o card do Top Catch sai sempre (F1); sem o plugin rank, sem posição nem fila
+    rankSummary(supabase, id, { level: profile?.level ?? null, pluginOn: rankOn, hunts: huntsRes.data }),
     // o "sem_catalogo" da reconexão não tem plano: o card mostra o último de verdade
     gemsOn
       ? supabase.from("events").select("received_at, data").eq("account_id", id).eq("type", "gems.plan")
@@ -66,7 +67,7 @@ export async function loadAccount(supabase: SupabaseClient, id: string) {
     account, plugins, profile, looktypes, items, rank, capture, hold,
     alerts: alerts.get(id) ?? [],
     commands: (cmds.data ?? []) as Command[],
-    huntOptions: huntsRes.data,
+    huntOptions: huntsRes.data.map(({ slug, name, level }) => ({ slug, name, level })),
     daily: (dailyRes.data ?? []) as Daily[],
     gemsPlan: withAt<GemsPlanData>(gemsPlanRes),
     outland: withAt<OutlandPotentialData>(potentialRes),

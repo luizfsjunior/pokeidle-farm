@@ -1112,3 +1112,6 @@ button.danger:disabled { opacity: .5; }
 .db-usage-total p { margin: .5rem 0 0; }
 .db-usage-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .db-usage-grid table { min-width: 0; }
+
+/* melhor pokémon por hunt, na gaveta da hunt (épico F2) */
+.best-actives th.num, .best-actives td.num { text-align: right; white-space: nowrap; }

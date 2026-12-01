@@ -2,7 +2,7 @@ import type { SupabaseClient } from "@supabase/supabase-js";
 import { loadAllHunts } from "@/lib/catalog";
 import { num } from "@/lib/format";
 import { speciesLooktypes } from "@/lib/sprites";
-import type { HuntDetail } from "./HuntDrawer";
+import type { ActiveRow, HuntDetail } from "./HuntDrawer";
 
 export const PERIODS = { "1": "24 h", "7": "7 dias", "30": "30 dias", "90": "90 dias" } as const;
 export type Period = keyof typeof PERIODS;
@@ -20,6 +20,13 @@ export type AccountHunts = {
   totals: { minutes: number; kills: number; xp: number; gems: number; goldNet: number; captures: number; shinies: number };
 };
 
+/** kill_minute (de onde sai o melhor ativo) vive 14 dias: períodos maiores leem só esse pedaço. */
+export const ACTIVES_MAX_DAYS = 14;
+const ACTIVES_MIN_MINUTES = 15; // menos que isso é ruído (uma troca rápida, uma onda só)
+
+type ActiveSql = { account_id: string; hunt_slug: string; active_species_id: number; minutes: number; kills: number;
+  xp: number; gold_net: number; avg_level: number | null; last_minute: string };
+
 export const perHour = (v: number, mins: number) => (mins > 0 ? (v * 60) / mins : null);
 export const dur = (m: number) => (m >= 60 ? `${num(m / 60)} h` : `${num(m)} min`);
 const sumOf = (rows: Summary[], f: (s: Summary) => number) => rows.reduce((t, s) => t + (Number(f(s)) || 0), 0);
@@ -33,10 +40,13 @@ export async function loadHunts(
   { period, ids, nicks }: { period: Period; ids: string[]; nicks: Map<string, string> },
 ) {
   const since = new Date(Date.now() - Number(period) * 86400_000).toISOString();
-  const [huntsRes, perAccRes, profRes] = await Promise.all([
+  const activesDays = Math.min(Number(period), ACTIVES_MAX_DAYS);
+  const activesSince = new Date(Date.now() - activesDays * 86400_000).toISOString();
+  const [huntsRes, perAccRes, profRes, activesRes] = await Promise.all([
     loadAllHunts<CatalogHunt>(supabase, "slug, name, level, area, region, species_id, species_name"),
     Promise.all(ids.map((id) => supabase.rpc("hunt_summary", { p_since: since, p_account: id }))),
     supabase.from("account_profile").select("account_id, level, hunt_slug").in("account_id", ids),
+    supabase.rpc("hunt_actives", { p_since: activesSince }),
   ]);
   const all = new Map(huntsRes.data.map((h) => [h.slug, h]));
   const profs = (profRes.data ?? []) as { account_id: string; level: number | null; hunt_slug: string | null }[];
@@ -62,7 +72,27 @@ export async function loadHunts(
       if (h) catalog.set(slug, h);
     }
   }
-  const looktypes = await speciesLooktypes(supabase, [...new Set([...catalog.values()].map((h) => h.species_id))]);
+  // melhor ativo por hunt (F2): o que cada espécie de pokémon ativo rendeu ali, por conta
+  const wanted = new Set(ids);
+  const actives = ((activesRes.data ?? []) as ActiveSql[])
+    .filter((r) => wanted.has(r.account_id) && catalog.has(r.hunt_slug) && Number(r.minutes) >= ACTIVES_MIN_MINUTES);
+  const activeIds = [...new Set(actives.map((r) => Number(r.active_species_id)))];
+  const [looktypes, namesRes] = await Promise.all([
+    speciesLooktypes(supabase, [...new Set([...[...catalog.values()].map((h) => h.species_id), ...activeIds])]),
+    activeIds.length ? supabase.from("game_species").select("species_id, name").in("species_id", activeIds) : Promise.resolve({ data: [] }),
+  ]);
+  const speciesName = new Map(((namesRes.data ?? []) as { species_id: number; name: string }[]).map((r) => [Number(r.species_id), r.name]));
+  const activesBy = new Map<string, ActiveRow[]>();
+  for (const r of actives) {
+    const mins = Number(r.minutes);
+    const row: ActiveRow = {
+      nick: nicks.get(r.account_id) ?? "?", speciesId: Number(r.active_species_id),
+      name: speciesName.get(Number(r.active_species_id)) ?? `#${r.active_species_id}`,
+      minutes: mins, killsPh: perHour(Number(r.kills), mins) ?? 0, xpPh: perHour(Number(r.xp), mins) ?? 0,
+      goldNetPh: perHour(Number(r.gold_net), mins) ?? 0, level: r.avg_level == null ? null : Number(r.avg_level),
+    };
+    activesBy.set(r.hunt_slug, [...(activesBy.get(r.hunt_slug) ?? []), row]);
+  }
 
   // gaveta de cada hunt (clicar no nome abre; HuntDrawer.tsx): os números do período somados entre as contas
   const details: Record<string, HuntDetail> = {};
@@ -83,6 +113,9 @@ export async function loadHunts(
         { label: "Capturas", value: `${num(caps)}${shinies ? ` (${num(shinies)} shiny)` : ""}` },
       ],
       here: perAccount.filter((a) => a.current === h.slug).map((a) => a.nick),
+      // o objetivo das contas é XP (nível 300): quem rende mais XP por hora vem primeiro
+      actives: (activesBy.get(h.slug) ?? []).sort((a, b) => b.xpPh - a.xpPh),
+      activesDays,
     };
   }
 
