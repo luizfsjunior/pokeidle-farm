@@ -14,7 +14,7 @@ import {
 import { num } from "@/lib/format";
 import { TYPE_PT, TYPES, tierIvSum, tierPotency, tierQuality } from "@/lib/pokemon";
 import { loadEvolvePaths } from "@/lib/evolve";
-import { fairOf, loadMonPrices } from "@/lib/prices";
+import { fairOf, loadMonPrices, worthMarket } from "@/lib/prices";
 import type { Profile } from "@/lib/profile";
 import { keepsOutOfDepot, loadProtected, reasonsOf, reasonsText, setProtected } from "@/lib/protection";
 import { supabaseBrowser, usePanel } from "@/lib/query/hooks";
@@ -59,6 +59,7 @@ export function Collection({ accountId, profile, atlas, looktypes, training = fa
   const paths = usePanel(["mon-evolve-paths", accountId], (sb) => loadEvolvePaths(sb, accountId), { staleTime: 10 * 60_000 }).data;
   const priceOf = useMemo(() => (m: CollectionMon) => fairOf(prices?.get(m.id)), [prices]);
   const manual = usePanel(["protected", accountId], (sb) => loadProtected(sb, accountId), { staleTime: 30_000 }).data;
+  const depotToSell = all.filter((m) => placeOf(m) === "depot" && !keepsOutOfDepot(m, manual));
 
   const [text, setText] = useState("");
   const [place, setPlace] = useState<Place>("todos");
@@ -131,7 +132,7 @@ export function Collection({ accountId, profile, atlas, looktypes, training = fa
             <div className="coll-actions">
               <button type="button" className="small" disabled={!draft} onClick={() => setBuilding(true)}>Montar equipe</button>
               {/* protegidos no Depot vão para a Coleção antes da venda (o worker faz): não contam */}
-              <SellDepot accountId={accountId} depot={all.filter((m) => placeOf(m) === "depot" && !keepsOutOfDepot(m, manual))} />
+              <SellDepot accountId={accountId} depot={depotToSell} market={depotToSell.filter((m) => worthMarket(m, prices?.get(m.id))).length} />
             </div>
           )}
           <div className="coll-controls">
