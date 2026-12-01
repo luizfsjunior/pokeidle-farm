@@ -80,7 +80,16 @@ EXTRA_KEYS = (
     "automation",
     "servidorAgora",
 )
-LOJA_KEYS = ("vip", "vipAte", "looktype", "gender", "visual")
+LOJA_KEYS = (
+    "vip",
+    "vipAte",
+    "looktype",
+    "gender",
+    "visual",
+    "boosts",
+    "medianaServidor",
+    "alvoAtrasados",
+)
 EXTRA_MAX_BYTES = 20_000
 TOP_POKEMON = 24  # destaques da coleção: os mais fortes
 TOP_PER_SPECIES = 3  # fora da equipe, no máximo 3 de cada espécie (senão viram 24 Brave Steelix)

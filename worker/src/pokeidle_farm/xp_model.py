@@ -5,7 +5,9 @@ Do código público do jogo (`/shared/sell-value.mjs`, `xpDoNivel`): a XP de um 
 para o treinador e para o pokémon ativo, multiplicada pelos bônus (VIP, XP Boost, evento...).
 
 XP/h da hunt = abates/h projetados (ritmo pelo nível do ativo) × XP por abate:
-- medida na própria hunt quando ela tem `min_kills` abates (já vem com os bônus);
+- com `estado.bonusXp` conhecido: a fórmula × os bônus de XP do treinador valendo agora (a fórmula bate
+  exata com o medido sem bônus; o medido carrega boosts que já acabaram; docs/design/etiquetas-de-bonus.md);
+- senão, a medida na própria hunt quando ela tem `min_kills` abates;
 - senão, a fórmula × o bônus medido da conta (XP real ÷ XP da fórmula nas hunts medidas).
 """
 
@@ -42,7 +44,7 @@ class XpOption:
     kills_per_hour: float
     kph_source: str
     xp_per_kill: float
-    xp_source: str  # "measured" | "formula"
+    xp_source: str  # "bonus" | "measured" | "formula"
     xp_per_hour: float
 
 
@@ -65,8 +67,10 @@ def xp_options(
     xp_book: dict[str, tuple[float, float]],
     *,
     min_kills: int = 30,
+    xp_mult: float | None = None,
 ) -> list[XpOption]:
-    """Hunts alcançáveis ordenadas por XP/h. `xp_book`: slug -> (XP total, abates)."""
+    """Hunts alcançáveis ordenadas por XP/h. `xp_book`: slug -> (XP total, abates); `xp_mult`: os
+    bônus de XP do treinador valendo agora (None: usa o medido)."""
     levels = {s: h.level for s, h in hunts.hunts.items()}
     bonus = account_bonus(xp_book, levels, min_kills)
     out: list[XpOption] = []
@@ -77,7 +81,9 @@ def xp_options(
         if kph <= 0:
             continue
         xp, kills = xp_book.get(h.slug, (0.0, 0.0))
-        if kills >= min_kills and xp > 0:
+        if xp_mult is not None:
+            xpk, xp_src = base_xp(h.level) * xp_mult, "bonus"
+        elif kills >= min_kills and xp > 0:
             xpk, xp_src = xp / kills, "measured"
         else:
             xpk, xp_src = base_xp(h.level) * bonus, "formula"

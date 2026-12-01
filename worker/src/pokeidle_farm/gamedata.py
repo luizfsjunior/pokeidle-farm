@@ -108,6 +108,7 @@ WELCOME_RULES = (
     "outlandTiers",
     "economia",
     "bossesJogaveis",  # bosses lendários: entrada, teamLevel, equipeIdeal, nível mínimo (épico C)
+    "tiposBoost",  # boosts da Loja ({chave, mult...}): o Loot Boost nos drops da Outland (épico E)
 )
 
 

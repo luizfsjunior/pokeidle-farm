@@ -16,15 +16,23 @@ export type GemOption = {
 };
 export type XpOption = {
   slug: string; name: string | null; level: number; kills_per_hour: number; kph_source: GemOption["kph_source"];
-  xp_per_kill: number; xp_source: "measured" | "formula"; xp_per_hour: number;
+  xp_per_kill: number; xp_source: "bonus" | "measured" | "formula"; xp_per_hour: number;
 };
 /** Foco Outland (docs/design/foco-outland.md): uma hunt da Outland no plano. */
 export type OutlandPick = {
   slug: string; name: string | null; level: number; kills_per_hour: number; kph_source: GemOption["kph_source"];
   gems_per_hour: number; drops_per_day: number;
 };
+/** Um bônus e se o número do plano o contou (worker/src/pokeidle_farm/bonus_tags.py). */
+export type BonusTag = {
+  id: string; label: string; effect: string | null; until: string | null;
+  status: "counted" | "missing" | "na"; note: string;
+};
 export type GemsPlanData = {
   at: string;
+  /** Os bônus valendo e se entraram no número (épico E; plano gravado antes de 01/12 vem sem). */
+  bonuses?: BonusTag[];
+  loot_mult?: number | null;
   objective?: "gems" | "xp" | "outland";
   /** Foco Outland antes do 150 (ou sem hunt segura lá): o plano é o do XP. */
   outland_locked?: boolean;
@@ -67,6 +75,48 @@ const KPH_SOURCE: Record<GemOption["kph_source"], string> = {
   near_level: "estimado (nível próximo)",
   default: "estimado (padrão)",
 };
+const XP_SOURCE: Record<XpOption["xp_source"], string> = {
+  bonus: "fórmula do jogo × bônus de XP de agora",
+  measured: "medida na hunt",
+  formula: "fórmula × bônus medido da conta",
+};
+
+const STATUS: Record<BonusTag["status"], { mark: string; text: string; cls: string }> = {
+  counted: { mark: "✓", text: "contado", cls: "is-counted" },
+  missing: { mark: "✗", text: "não contado", cls: "is-missing" },
+  na: { mark: "–", text: "não muda este plano", cls: "is-na" },
+};
+
+/** Etiquetas de bônus (épico E): o que está valendo e se o número do plano contou. */
+export function BonusTags({ tags }: { tags: BonusTag[] | undefined }) {
+  if (!tags) return null; // plano antigo: o worker ainda não gravava
+  if (tags.length === 0) return <p className="small muted" style={{ margin: 0 }}>Nenhum bônus valendo agora.</p>;
+  return (
+    <div className="stack" style={{ gap: ".3rem" }}>
+      <div className="chips bonus-tags" aria-label="Bônus no plano">
+        {tags.map((t) => {
+          const st = STATUS[t.status];
+          return (
+            <span key={t.id} className={`chip ${st.cls}`} title={`${st.text}: ${t.note}`}>
+              <span aria-label={st.text}>{st.mark}</span> <strong>{t.label}</strong>
+              {t.effect && <span>{t.effect}</span>}
+              {t.until && <span className="muted">até {dateTime(t.until)}</span>}
+            </span>
+          );
+        })}
+      </div>
+      <details className="more">
+        <summary>Como cada bônus entra</summary>
+        <ul className="small" style={{ margin: ".3rem 0 0", paddingLeft: "1.1rem" }}>
+          {tags.map((t) => (
+            <li key={t.id}><strong>{t.label}</strong> ({STATUS[t.status].text}): {t.note}</li>
+          ))}
+        </ul>
+      </details>
+    </div>
+  );
+}
+
 /**
  * Plano do foco XP (docs/design/foco-xp.md): a hunt de mais XP/h agora e o plano até o marco. O foco por pedras
  * saiu (docs/design/painel-ux-v2.md): conta ainda nele não mostra plano, o card "Fazendo agora" avisa.
@@ -107,7 +157,8 @@ function XpCard({ plan, progress, huntSlug, hold, capture }: {
       <div className="spread">
         <div className="with-hint"><h2 style={{ margin: 0 }}>Plano de XP</h2><Hint>
           O ritmo é o medido na hunt, projetado para o nível do pokémon ativo; hunt nunca medida usa o simulador de combate.
-          XP por abate: a medida, ou 0,6 × nível² + 8 com o bônus da conta. Passe o dedo nos números para ver a origem.
+          XP por abate: a fórmula do jogo (0,6 × nível² + 8) × os bônus de XP valendo agora, listados nas etiquetas. Os
+          bônus multiplicam todas as hunts por igual: mudam o XP/h, não a hunt escolhida.
         </Hint></div>
         <span className={`small ${stale ? "warn-text" : "muted"}`}>plano {ago(plan.at)}{plan.active_level ? ` · ativo nível ${plan.active_level}` : ""}</span>
       </div>
@@ -118,6 +169,7 @@ function XpCard({ plan, progress, huntSlug, hold, capture }: {
         {why && <span className="warn-text"> · {why}</span>}
         {(plan.degraded?.length ?? 0) > 0 && <span className="error"> · {plan.degraded?.join(", ")}</span>}
       </p>
+      <BonusTags tags={plan.bonuses} />
       {plan.outland_locked && (
         <p className="small" style={{ margin: 0 }}>
           <strong>Foco Outland:</strong> a Outland abre no nível 150 do treinador. Até lá, a conta sobe de nível como no foco XP.
@@ -139,7 +191,7 @@ function XpCard({ plan, progress, huntSlug, hold, capture }: {
                 <td>{o.name ?? o.slug}</td>
                 <td>{o.level}</td>
                 <td title={KPH_SOURCE[o.kph_source]}>{num(o.kills_per_hour)}</td>
-                <td title={o.xp_source === "measured" ? "medida" : "fórmula"}>{num(o.xp_per_kill)}</td>
+                <td title={XP_SOURCE[o.xp_source]}>{num(o.xp_per_kill)}</td>
                 <td><Bar value={o.xp_per_hour} max={maxXp} tone="link" label={<strong>{num(o.xp_per_hour, { compact: true })}</strong>} /></td>
               </tr>
             ))}
@@ -175,7 +227,8 @@ function OutlandPlanCard({ plan, huntSlug, hold, capture }: {
       <div className="spread">
         <div className="with-hint"><h2 style={{ margin: 0 }}>Plano da Outland</h2><Hint>
           Os drops raros (fragmentos de Key, Shiny Stone e Bicycle, Boss Token) e o tier são os mesmos em toda a Outland, então
-          a hunt boa é a de mais abates por hora para o pokémon ativo. Gemas/h = abates/h × chance × multiplicador do tier ×
+          a hunt boa é a de mais abates por hora para o pokémon ativo. Gemas/h = abates/h × chance × multiplicador do tier
+          (× o Loot Boost enquanto ele vale) ×
           mediana das vendas reais × 0,85. O tier sobe sozinho (plugin Tier da Outland).
         </Hint></div>
         <span className={`small ${stale ? "warn-text" : "muted"}`}>plano {ago(plan.at)}{plan.active_level ? ` · ativo nível ${plan.active_level}` : ""}</span>
@@ -190,7 +243,9 @@ function OutlandPlanCard({ plan, huntSlug, hold, capture }: {
       <p className="small muted" style={{ margin: 0 }}>
         Outland {plan.outland_tier ?? 1} (×{two.format(plan.tier_mult ?? 1)}) · ~{two.format(target?.gems_per_hour ?? 0)} gemas/h · ~
         {num(plan.month_gems_24h ?? 0)} gemas por mês a 24 h
+        {plan.loot_mult && plan.loot_mult > 1 ? ` (com o Loot Boost ×${two.format(plan.loot_mult)}, enquanto durar)` : ""}
       </p>
+      <BonusTags tags={plan.bonuses} />
       <div className="table-scroll">
         <table>
           <thead><tr><th>Hunt</th><th>Abates/h</th><th>Drops/dia</th><th>Gemas/h</th></tr></thead>

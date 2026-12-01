@@ -68,6 +68,7 @@ class ModelRates:
         max_level: int | None = None,
         season: str | None = None,
         compute: bool = True,
+        shield: bool = False,
     ) -> dict[str, float]:
         if (
             not compute
@@ -87,6 +88,7 @@ class ModelRates:
             fighter.multiplier,
             tuple(sorted(fighter.ivs.items())),
             season,
+            shield,
         )
         cache = self._caches.get(key)
         if cache is None:
@@ -94,7 +96,7 @@ class ModelRates:
             while len(self._caches) > self.keep:
                 self._caches.pop(next(iter(self._caches)))
         self._cache = cache
-        parsed = replace(Rules.from_welcome(rules), season=season)
+        parsed = replace(Rules.from_welcome(rules), season=season, novice_shield=shield)
         out = {}
         missing = 0
         for slug, (level, sid) in hunts.items():

@@ -303,6 +303,8 @@ class Translator:
         # dia sazonal ({tipo, fim}) e passe de batalha ({degrau, ultimo...}) do estado (camada 4)
         self.season: dict[str, Any] | None = None
         self.battle_pass: dict[str, Any] | None = None
+        # estado.loja (boosts, medianaServidor do Shield do Novato...), juntado patch a patch
+        self.shop: dict[str, Any] | None = None
         # shiny de cada mob no mapa (slot -> sh), dos frames `campo`; só em memória
         self.mobs_shiny: dict[Any, bool] = {}
 
@@ -515,6 +517,8 @@ class Translator:
             self.season = src["diaSazonal"]
         if isinstance(src.get("passe"), dict):
             self.battle_pass = src["passe"]
+        if isinstance(src.get("loja"), dict):
+            self.shop = {**(self.shop or {}), **src["loja"]}
 
     def season_type(self) -> str | None:
         """O tipo do dia sazonal se ainda vale agora (relógio do servidor)."""
