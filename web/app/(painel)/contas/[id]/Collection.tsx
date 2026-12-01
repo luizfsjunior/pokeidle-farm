@@ -13,6 +13,7 @@ import {
 } from "@/lib/collection";
 import { num } from "@/lib/format";
 import { TYPE_PT, TYPES, tierIvSum, tierPotency, tierQuality } from "@/lib/pokemon";
+import { loadEvolvePaths } from "@/lib/evolve";
 import { fairOf, loadMonPrices } from "@/lib/prices";
 import type { Profile } from "@/lib/profile";
 import { keepsOutOfDepot, loadProtected, reasonsOf, reasonsText, setProtected } from "@/lib/protection";
@@ -55,6 +56,7 @@ export function Collection({ accountId, profile, atlas, looktypes, training = fa
     { enabled: speciesIds.length > 0, staleTime: 30 * 60_000 }).data;
 
   const prices = usePanel(["mon-prices", accountId], (sb) => loadMonPrices(sb, accountId), { staleTime: 10 * 60_000 }).data;
+  const paths = usePanel(["mon-evolve-paths", accountId], (sb) => loadEvolvePaths(sb, accountId), { staleTime: 10 * 60_000 }).data;
   const priceOf = useMemo(() => (m: CollectionMon) => fairOf(prices?.get(m.id)), [prices]);
   const manual = usePanel(["protected", accountId], (sb) => loadProtected(sb, accountId), { staleTime: 30_000 }).data;
 
@@ -209,7 +211,8 @@ export function Collection({ accountId, profile, atlas, looktypes, training = fa
 
       {sheetMon && (
         <MonSheet mon={sheetMon} atlas={atlas} looktypes={looktypes} active={sheetMon.id === profile.active_pokemon_id} onClose={() => setOpen(null)}
-          price={prices ? prices.get(sheetMon.id) ?? null : undefined}>
+          price={prices ? prices.get(sheetMon.id) ?? null : undefined}
+          paths={paths ? paths.get(sheetMon.id) ?? null : undefined}>
           {building && draft && <DraftActions draft={draft} update={update} mon={sheetMon} />}
           <ProtectToggle accountId={accountId} mon={sheetMon} manual={manual} />
           <MonActions accountId={accountId} mon={sheetMon} team={profile.team} isActive={sheetMon.id === profile.active_pokemon_id}

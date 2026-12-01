@@ -225,6 +225,37 @@ class MarketCreate(ActionSpec):
         }
 
 
+class MarketCreatePokemon(ActionSpec):
+    """Anuncia um pokémon no Mercado (app.js `cm-publicar` com `alvo.tipo === "pokemon"`, 01/12).
+
+    O navegador manda o mesmo `market.criar` do item, com `pokemonId`, `qtd` 1 e `dias` (a estadia,
+    paga à vista em Coins: `estado.mercado.taxaDiaria`, 100 mil por dia, de 1 a 30). O `itemId` vai
+    `undefined`, então some do JSON."""
+
+    name: ClassVar[str] = "market.criar"
+    description: ClassVar[str] = "Anuncia um pokémon no Mercado por N dias (pagos em Coins)"
+    result_model: ClassVar[type[BaseModel]] = Ack
+    min_interval_s: ClassVar[float] = 10.0
+
+    pokemonId: int  # nome do protocolo
+    preco: int = Field(ge=1)
+    dias: int = Field(ge=1, le=30)
+    moeda: Literal["orb"] = "orb"  # shiny só vende em gemas; o seller só anuncia em gemas
+
+    def to_wire(self) -> dict[str, Any]:
+        return {
+            "t": "market.criar",
+            "tipo": "pokemon",
+            "pokemonId": self.pokemonId,
+            "casaId": None,
+            "bicicletaId": None,
+            "qtd": 1,
+            "preco": self.preco,
+            "moeda": self.moeda,
+            "dias": self.dias,
+        }
+
+
 class IncubatorPut(ActionSpec):
     """Põe um ovo numa vaga da chocadeira (app.js `colocarOvo`, 20/11). Choca sozinho no fim do
     tempo (`batalha` k "ovoChocou"); a resposta da colocação é `batalha` k "ovoColocado"."""

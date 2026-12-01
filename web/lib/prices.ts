@@ -66,6 +66,8 @@ export type ListingVerdict = {
   confidence: "ok" | "low";
   top_pct: number | null;
   verdict: Verdict;
+  power: number | null;
+  power_per_gem: number | null; // poder ÷ preço pedido
 };
 
 export async function loadListingVerdicts(sb: SupabaseClient): Promise<ListingVerdict[]> {
@@ -87,5 +89,7 @@ export async function loadListingVerdicts(sb: SupabaseClient): Promise<ListingVe
     confidence: r.confidence === "ok" ? "ok" : "low",
     top_pct: n(r.top_pct),
     verdict: (r.verdict as Verdict) ?? "poucas referências",
+    power: n(r.power),
+    power_per_gem: r.power != null && Number(r.price) > 0 ? Number(r.power) / Number(r.price) : null,
   }));
 }
