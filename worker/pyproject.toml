@@ -45,6 +45,7 @@ outland_tier = "pokeidle_farm.plugins.outland_tier:OutlandTierPlugin"
 notifier = "pokeidle_farm.plugins.notifier:NotifierPlugin"
 protect = "pokeidle_farm.plugins.protect:ProtectPlugin"
 boss = "pokeidle_farm.plugins.boss:BossPlugin"
+pokemon_seller = "pokeidle_farm.plugins.pokemon_seller:PokemonSellerPlugin"
 
 [build-system]
 requires = ["hatchling"]

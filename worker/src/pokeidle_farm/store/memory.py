@@ -246,6 +246,9 @@ class MemoryStore:
     async def market_reference(self) -> dict[str, dict[str, Any]]:
         return dict(getattr(self, "reference", {}))
 
+    async def pokemon_prices(self, account_id: UUID) -> dict[int, dict[str, Any]]:
+        return dict(getattr(self, "prices", {}).get(account_id, {}))
+
     async def protected_pokemon(self, account_id: UUID) -> set[int]:
         return set(self.protected.get(account_id, set()))
 
