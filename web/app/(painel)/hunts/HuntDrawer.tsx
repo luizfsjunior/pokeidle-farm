@@ -18,6 +18,14 @@ export type HuntDetail = {
   area: string;
   measured: { label: string; value: string }[]; // números medidos no período, se a conta passou por lá
   here: string[]; // nicks que estão nela agora
+  actives: ActiveRow[]; // melhor pokémon ativo nesta hunt, medido (F2), XP/h primeiro
+  activesDays: number; // dias que a medição cobre (kill_minute vive 14)
+};
+
+/** Quanto uma espécie de pokémon ativo rendeu nesta hunt, numa conta (função hunt_actives). */
+export type ActiveRow = {
+  nick: string; speciesId: number; name: string; minutes: number;
+  killsPh: number; xpPh: number; goldNetPh: number; level: number | null;
 };
 
 type Ctx = { open: (slug: string) => void };
@@ -97,6 +105,8 @@ export function HuntDrawerProvider({ hunts, accounts, defaultAccount, atlas, loo
                   hunts={[{ slug: hunt.slug, name: hunt.title, level: hunt.level }]} level={acc?.level ?? null} />
               )}
 
+              <BestActives hunt={hunt} />
+
               {hunt.measured.length > 0 && (
                 <div className="facts">
                   {hunt.measured.map((m) => <div key={m.label}><span>{m.label}</span><span>{m.value}</span></div>)}
@@ -114,4 +124,53 @@ export function HuntDrawerProvider({ hunts, accounts, defaultAccount, atlas, loo
 export function HuntOpen({ slug, children }: { slug: string; children: React.ReactNode }) {
   const { open } = useContext(DrawerCtx);
   return <button type="button" className="hunt-open" onClick={() => open(slug)}>{children}</button>;
+}
+
+/**
+ * Melhor pokémon nesta hunt (épico F2): cada espécie que foi a ativa aqui, por conta, com o que rendeu por
+ * hora ativa. Medido em kill_minute; quem nunca lutou aqui não aparece (o simulado vem com o melhor captor).
+ */
+function BestActives({ hunt }: { hunt: HuntDetail }) {
+  const rows = hunt.actives;
+  const span = `${hunt.activesDays === 1 ? "24 h" : `${hunt.activesDays} dias`}`;
+  if (rows.length === 0) {
+    return <p className="small muted" style={{ margin: 0 }}>Melhor pokémon: sem 15 min de luta medidos aqui nos últimos {span}.</p>;
+  }
+  const best = rows[0].xpPh;
+  return (
+    <div className="stack" style={{ gap: ".35rem" }}>
+      <div className="spread">
+        <strong>Melhor pokémon aqui</strong>
+        <span className="small muted">medido, últimos {span}</span>
+      </div>
+      <div className="table-scroll">
+        <table className="small best-actives">
+          <thead>
+            <tr><th>Ativo</th><th>Conta</th><th className="num">XP/h</th><th className="num">Abates/h</th><th className="num">Ouro líq./h</th><th className="num">Tempo</th></tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, 8).map((r) => (
+              <tr key={`${r.nick}-${r.speciesId}`}>
+                <td>
+                  {r.name}
+                  {r.level != null && <span className="muted"> · nv {num(Math.round(r.level))}</span>}
+                </td>
+                <td>{r.nick}</td>
+                <td className="num">
+                  {num(r.xpPh, { compact: true })}
+                  {best > 0 && r.xpPh < best && <span className="muted"> ({num(Math.round((r.xpPh / best - 1) * 100))}%)</span>}
+                </td>
+                <td className="num">{num(Math.round(r.killsPh))}</td>
+                <td className="num">{num(r.goldNetPh, { compact: true })}</td>
+                <td className="num">{r.minutes >= 60 ? `${num(r.minutes / 60)} h` : `${num(r.minutes)} min`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p className="small muted" style={{ margin: 0 }}>
+        O nível é o médio do ativo no período: um pokémon mais alto rende mais, então compare com isso em mente.
+      </p>
+    </div>
+  );
 }

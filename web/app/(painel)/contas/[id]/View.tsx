@@ -73,7 +73,7 @@ export function AccountView() {
           {d?.outland && <OutlandCard data={d.outland} progress={d.progress} />}
           {d?.rank && (
             <>
-              <AutoRefresh active ms={30_000} queryKey={["account", id]} />
+              {d.rank.pluginOn && <AutoRefresh active ms={30_000} queryKey={["account", id]} />}
               <RankCard rank={d.rank} />
             </>
           )}

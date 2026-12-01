@@ -578,6 +578,12 @@ GAME_FILES = (
     "shared/chocadeira.mjs",
     "shared/dia-sazonal.mjs",
     "shared/fuso-brasilia.mjs",
+    # Top Catch: faixas de prêmio por posição e os marcos por espécies (épico F1); Prey, oferenda e o
+    # sacrifício de shiny ficam guardados para o F4 e o F5
+    "shared/top-catch.mjs",
+    "shared/prey.mjs",
+    "shared/oferenda.mjs",
+    "shared/sacrificio-shiny.mjs",
 )
 
 

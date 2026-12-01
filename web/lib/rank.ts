@@ -1,5 +1,6 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { TZ } from "@/lib/format";
+import { loadTopCatchRules, type TopCatchRules } from "@/lib/topcatch";
 
 /**
  * Dados do foco rank lidos dos eventos (docs/design/fase-3b-metricas-e-card.md, seções 2 e 3).
@@ -35,6 +36,12 @@ export type RankSummary = {
   mode: { mode: string; at: string } | null;
   failures: { at: string; slug: string | null; reason: string | null }[];
   ratePerHour: number | null;
+  /** espécies que pontuaram na semana (dos rank.catch, gravados mesmo com o plugin rank desligado) */
+  caught: { speciesId: number; name: string | null; slug: string | null; at: string }[];
+  /** hunts liberadas no nível da conta com espécie que ainda não pontuou na semana */
+  missingHunts: number | null;
+  rules: TopCatchRules;
+  pluginOn: boolean;
 };
 
 /** Domingo da semana atual em Brasília, no formato do jogo, e o instante em que ela começou. */
@@ -59,10 +66,18 @@ export async function rankLine(supabase: SupabaseClient, accountId: string) {
   return { species, target: target?.slug ?? null };
 }
 
-export async function rankSummary(supabase: SupabaseClient, accountId: string): Promise<RankSummary> {
+/**
+ * Card do Top Catch (F1). Sai sempre: espécies da semana, marcos e hunts faltando vêm dos rank.catch e do
+ * catálogo; a posição e a fila por tempo até a captura só existem com o plugin rank ligado (em outro foco
+ * do restock ele só observa).
+ */
+export async function rankSummary(
+  supabase: SupabaseClient, accountId: string,
+  opts: { level?: number | null; pluginOn?: boolean; hunts?: { level: number; species_id: number }[] } = {},
+): Promise<RankSummary> {
   const { week, startIso, startDay } = currentWeek();
   const dayAgo = new Date(Date.now() - 24 * 3600_000).toISOString();
-  const [species, plan, mode, position, failures, daily, moved] = await Promise.all([
+  const [species, plan, mode, position, failures, daily, moved, catches, rules] = await Promise.all([
     weekSpecies(supabase, accountId, week, startIso),
     lastEvent(supabase, accountId, "rank.plan", startIso),
     lastEvent(supabase, accountId, "rank.mode"),
@@ -72,7 +87,26 @@ export async function rankSummary(supabase: SupabaseClient, accountId: string): 
     supabase.from("metric_daily").select("metric, value").eq("account_id", accountId)
       .gte("day", startDay).in("metric", ["rank_points", "active_minutes"]),
     lastEvent(supabase, accountId, "hunt.changed"),
+    supabase.from("events").select("received_at, data").eq("account_id", accountId).eq("type", "rank.catch")
+      .gte("received_at", startIso).order("received_at", { ascending: true }).limit(500),
+    loadTopCatchRules(supabase),
   ]);
+
+  const caught: RankSummary["caught"] = [];
+  for (const r of (catches.data ?? []) as Row[]) {
+    const sid = Number(r.data.species_id);
+    if (r.data.week_start !== week || r.data.scores !== true || !Number.isFinite(sid)) continue;
+    if (!caught.some((c) => c.speciesId === sid)) caught.push({ speciesId: sid, name: null, slug: (r.data.hunt_slug as string | null) ?? null, at: r.received_at });
+  }
+  if (caught.length) {
+    const { data: names } = await supabase.from("game_species").select("species_id, name").in("species_id", caught.map((c) => c.speciesId));
+    const byId = new Map(((names ?? []) as { species_id: number; name: string }[]).map((n) => [Number(n.species_id), n.name]));
+    for (const c of caught) c.name = byId.get(c.speciesId) ?? null;
+  }
+  const got = new Set(caught.map((c) => c.speciesId));
+  const missingHunts = opts.hunts?.length && opts.level != null
+    ? new Set(opts.hunts.filter((h) => h.level <= opts.level! && !got.has(Number(h.species_id))).map((h) => Number(h.species_id))).size
+    : null;
 
   let points = 0;
   let minutes = 0;
@@ -118,6 +152,7 @@ export async function rankSummary(supabase: SupabaseClient, accountId: string): 
       reason: (f.data.reason as string | null) ?? null,
     })),
     ratePerHour: minutes > 0 ? (points * 60) / minutes : null,
+    caught, missingHunts, rules, pluginOn: opts.pluginOn ?? !!plan,
   };
 }
 

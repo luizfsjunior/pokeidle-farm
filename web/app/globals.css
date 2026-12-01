@@ -1125,3 +1125,6 @@ button.danger:disabled { opacity: .5; }
 .pick-list button.fav-star.is-on { color: var(--gold); }
 .fav-chip { border: 1px solid var(--border); cursor: pointer; }
 .fav-chip:disabled { opacity: .55; cursor: default; }
+
+/* melhor pokémon por hunt, na gaveta da hunt (épico F2) */
+.best-actives th.num, .best-actives td.num { text-align: right; white-space: nowrap; }
