@@ -1,8 +1,10 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { CommandStatus } from "@/components/CommandStatus";
 import { dateTime, num } from "@/lib/format";
+import { supabaseBrowser, usePanel } from "@/lib/query/hooks";
 import { useCommand } from "@/lib/useCommand";
 
 export type HuntOption = { slug: string; name: string | null; level: number };
@@ -11,6 +13,35 @@ export type HuntHold = { slug: string; until: string } | null;
 /** Por quanto tempo a hunt escolhida fica travada. */
 export const HOLD_HOURS: [number, string][] = [[0.5, "30 min"], [1, "1 h"], [2, "2 h"], [4, "4 h"], [8, "8 h"], [24, "24 h"]];
 const SHOWN = 8;
+
+/** Hunts favoritas da conta (tabela hunt_favorites, épico E4). */
+function useFavorites(accountId: string) {
+  const qc = useQueryClient();
+  const key = ["hunt-favorites", accountId];
+  const q = usePanel(key, async (sb) => {
+    const { data, error } = await sb.from("hunt_favorites").select("slug").eq("account_id", accountId);
+    if (error) throw error;
+    return new Set((data ?? []).map((r: { slug: string }) => r.slug));
+  }, { staleTime: 60_000 });
+  const [err, setErr] = useState<string | null>(null);
+  const toggle = async (slug: string) => {
+    const sb = supabaseBrowser();
+    const on = q.data?.has(slug) ?? false;
+    setErr(null);
+    // muda a tela já; volta se o banco recusar
+    qc.setQueryData<Set<string>>(key, (old) => {
+      const next = new Set(old ?? []);
+      if (on) next.delete(slug); else next.add(slug);
+      return next;
+    });
+    const { error } = on
+      ? await sb.from("hunt_favorites").delete().eq("account_id", accountId).eq("slug", slug)
+      : await sb.from("hunt_favorites").insert({ account_id: accountId, slug });
+    if (error) setErr(error.message);
+    void qc.invalidateQueries({ queryKey: key });
+  };
+  return { favs: q.data ?? new Set<string>(), toggle, err };
+}
 
 /**
  * Escolher a hunt pelo painel (comando hunt.select). A escolha fica travada pelo prazo: os plugins não trocam
@@ -26,6 +57,7 @@ export function HuntPicker({ accountId, hunts, current, hold, trainerLevel, enab
   enabled: boolean;
 }) {
   const { send, cmd, error, busy } = useCommand();
+  const { favs, toggle, err: favError } = useFavorites(accountId);
   const [query, setQuery] = useState("");
   const [slug, setSlug] = useState<string | null>(null);
   const [hours, setHours] = useState(2);
@@ -37,9 +69,14 @@ export function HuntPicker({ accountId, hunts, current, hold, trainerLevel, enab
     return hunts
       .filter((h) => trainerLevel == null || h.level <= trainerLevel)
       .filter((h) => !q || `${h.name ?? ""} ${h.slug}`.toLowerCase().includes(q) || String(h.level) === q)
+      .filter((h) => q || !favs.has(h.slug)) // sem busca, as favoritas ficam na faixa de cima
       .sort((a, b) => b.level - a.level)
       .slice(0, q ? 30 : SHOWN);
-  }, [hunts, query, trainerLevel]);
+  }, [hunts, query, trainerLevel, favs]);
+  const favorites = useMemo(
+    () => hunts.filter((h) => favs.has(h.slug)).sort((a, b) => b.level - a.level),
+    [hunts, favs],
+  );
 
   return (
     <div className="hunt-picker stack">
@@ -48,6 +85,23 @@ export function HuntPicker({ accountId, hunts, current, hold, trainerLevel, enab
           Travada em <strong>{name(hold.slug)}</strong> até {dateTime(hold.until)}{" "}
           <button className="ghost small" disabled={busy} onClick={() => void send(accountId, "hunt.release")}>Soltar</button>
         </p>
+      )}
+      {favorites.length > 0 && (
+        <div className="stack" style={{ gap: ".3rem" }}>
+          <span className="small muted">Favoritas: um toque vai para ela, pelo prazo escolhido abaixo</span>
+          <div className="chips">
+            {favorites.map((h) => {
+              const locked = trainerLevel != null && h.level > trainerLevel;
+              return (
+                <button key={h.slug} type="button" className="chip fav-chip" disabled={busy || !enabled || locked || h.slug === current}
+                  title={locked ? `Pede nível ${num(h.level)}` : h.slug === current ? "A conta já está nela" : `Ir para ${h.name ?? h.slug}`}
+                  onClick={() => void send(accountId, "hunt.select", { slug: h.slug, hours })}>
+                  ★ <strong>{h.name ?? h.slug}</strong> <span className="muted num">nv {num(h.level)}</span>
+                </button>
+              );
+            })}
+          </div>
+        </div>
       )}
       <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Buscar hunt ou nível"
         aria-label="Buscar hunt" />
@@ -59,6 +113,9 @@ export function HuntPicker({ accountId, hunts, current, hold, trainerLevel, enab
               <span>{h.name ?? h.slug}{h.slug === current && <span className="badge ready">agora</span>}</span>
               <span className="muted num">nv {num(h.level)}</span>
             </button>
+            <button type="button" className={`ghost small fav-star${favs.has(h.slug) ? " is-on" : ""}`}
+              aria-pressed={favs.has(h.slug)} aria-label={favs.has(h.slug) ? `Tirar ${h.name ?? h.slug} das favoritas` : `Marcar ${h.name ?? h.slug} como favorita`}
+              onClick={() => void toggle(h.slug)}>{favs.has(h.slug) ? "★" : "☆"}</button>
           </li>
         ))}
         {options.length === 0 && <li className="muted small">Nenhuma hunt{trainerLevel != null ? ` até o nível ${num(trainerLevel)}` : ""}.</li>}
@@ -71,7 +128,7 @@ export function HuntPicker({ accountId, hunts, current, hold, trainerLevel, enab
           {slug ? `Ir para ${name(slug)}` : "Escolha uma hunt"}
         </button>
       </div>
-      <CommandStatus cmd={cmd} error={error} />
+      <CommandStatus cmd={cmd} error={error ?? favError} />
       {!enabled && <p className="small muted" style={{ margin: 0 }}>A conta está desligada.</p>}
     </div>
   );

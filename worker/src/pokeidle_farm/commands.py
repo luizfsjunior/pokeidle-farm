@@ -712,6 +712,57 @@ class Supervisor:
         live = self.live.get(acc.id)
         return getattr(live.session if live else None, "state_view", None)
 
+    async def _captor_rank(self, acc: AccountRecord, params: dict[str, Any]) -> dict[str, Any]:
+        """Melhor captor (docs/design/melhor-captor.md): os pokémon da conta do que derruba mais rápido
+        para o mais lento, na hunt da espécie. Só simula; não manda nada para o jogo."""
+        from .model.captor import captor_dict, rank_captors
+        from .model.combat import Rules
+
+        p = _parse(CaptorRankParams, params)
+        live = self.live.get(acc.id)
+        session = live.session if live else None
+        if not self._is_running(acc.id) or session is None:
+            raise CommandError("a conta não está conectada")
+        catalog = getattr(session, "catalog", None)
+        species = getattr(session, "species_catalog", lambda: None)()
+        raw = getattr(species, "raw", None) or {}
+        rules_raw = getattr(catalog, "rules", None) or {}
+        if catalog is None or not raw or not rules_raw.get("tabelaTipos"):
+            raise CommandError("o catálogo ainda não chegou (espere o welcome)")
+        if p.species_id not in raw:
+            raise CommandError(f"espécie {p.species_id} fora da Pokédex")
+        hunts = sorted(
+            (h for h in catalog.hunts.values() if h.species_id == p.species_id),
+            key=lambda h: h.level,
+        )
+        if not hunts:
+            raise CommandError("essa espécie não é a principal de nenhuma hunt")
+        level = getattr(self._view(acc), "level", None)
+        open_hunts = [h for h in hunts if not isinstance(level, int) or h.level <= level]
+        hunt = (open_hunts or hunts)[-1]  # a mais alta liberada (é onde ela aparece hoje)
+        view = self._view(acc)
+        season_type = getattr(view, "season_type", None)
+        shield = getattr(view, "novice_shield", None)
+        rules = replace(
+            Rules.from_welcome(rules_raw),
+            season=season_type() if callable(season_type) else None,
+            novice_shield=bool(shield()) if callable(shield) else False,
+        )
+        mons = getattr(session, "owned_pokemon", list)()
+        ranked = await asyncio.to_thread(
+            rank_captors, mons, p.species_id, hunt.level, raw, rules_raw, rules
+        )
+        return {
+            "species_id": p.species_id,
+            "hunt": hunt.slug,
+            "hunt_name": getattr(hunt, "name", None),
+            "hunt_level": hunt.level,
+            "locked": not open_hunts,
+            "season": rules.season,
+            "candidates": len(mons),
+            "ranking": [captor_dict(r) for r in ranked[:10]],
+        }
+
     async def _shop_buy(self, acc: AccountRecord, params: dict[str, Any]) -> dict[str, Any]:
         """Compra na loja do NPC. Confere o ouro antes e confirma pelo estoque que volta do jogo."""
         p = _parse(ShopBuyParams, params)
@@ -944,6 +995,12 @@ class IncubatorPutParams(BaseModel):
     slot: int | None = Field(None, ge=0, le=5)  # None: a primeira vaga livre
 
 
+class CaptorRankParams(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    species_id: int = Field(ge=1)
+
+
 class OutlandTierParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -1071,6 +1128,7 @@ _HANDLERS: dict[str, Handler] = {
     "collection.move": Supervisor._collection_move,
     "depot.sell": Supervisor._depot_sell,
     "notify.test": Supervisor._notify_test,
+    "captor.rank": Supervisor._captor_rank,
 }
 
 

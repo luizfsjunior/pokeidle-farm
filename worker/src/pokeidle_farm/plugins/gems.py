@@ -26,6 +26,7 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field
 
+from ..bonus_tags import bonus_tags, loot_mult, trainer_xp_mult
 from ..events import Event
 from ..gems_model import (
     STONE_BY_TYPE,
@@ -462,6 +463,7 @@ class GemsPlugin(Plugin):
                 max_level=self._max_hunt_level(),
                 season=season,
                 compute=compute,
+                shield=bool(season) and self.ctx.state.novice_shield(),
             )
         except Exception:  # o modelo nunca derruba o plano: cai no ritmo por nível
             self.ctx.log.exception("simulador de combate falhou")
@@ -500,8 +502,10 @@ class GemsPlugin(Plugin):
         rules = getattr(cat, "rules", None) or {}
         tier = current_tier(outland_tiers(rules), self.ctx.state.outland_tier)
         mult = tier.mult if tier else 1.0
+        # o Loot Boost multiplica os drops raros por cima do tier (regras-do-jogo.md, Outland)
+        loot = loot_mult(self.ctx.state.shop, rules, self.ctx.state.server_now(self.now()))
         options = outland_picks(
-            cat.hunts, self._level, rate, self._outland_prices, mult, skip=unsafe
+            cat.hunts, self._level, rate, self._outland_prices, mult * (loot or 1.0), skip=unsafe
         )
         if not options:  # antes do 150 (ou nada seguro lá): sobe de nível no plano do XP
             await self._plan_xp(reason, cat, rate, outland_locked=True)
@@ -528,6 +532,8 @@ class GemsPlugin(Plugin):
                 "current_hunt": current,
                 "outland_tier": tier.number if tier else None,
                 "tier_mult": mult,
+                "loot_mult": loot,
+                "bonuses": self._bonus_tags("outland", tier_mult=mult),
                 "prices": dict(self._outland_prices),
                 "target": outland_pick_dict(target),
                 "here": outland_pick_dict(here) if here and here is not target else None,
@@ -554,7 +560,15 @@ class GemsPlugin(Plugin):
         unsafe = {s for s in cat.hunts if self.ctx.state.is_dangerous(planned, s, self.now())}
         options = [
             o
-            for o in xp_options(cat, self._max_hunt_level() or self._level, rate, self._xp)
+            for o in xp_options(
+                cat,
+                self._max_hunt_level() or self._level,
+                rate,
+                self._xp,
+                xp_mult=trainer_xp_mult(
+                    self.ctx.state.xp_bonus, self.ctx.state.server_now(self.now())
+                ),
+            )
             if o.slug not in unsafe
         ]
         best = options[0] if options and options[0].xp_per_hour > 0 else None
@@ -590,12 +604,28 @@ class GemsPlugin(Plugin):
                 "here": xp_option_dict(here) if here and here is not target else None,
                 "options": [xp_option_dict(o) for o in options[: self.cfg.preview]],
                 "stone_hunt": stone_data,
+                "bonuses": self._bonus_tags("xp"),
                 "degraded": list(self._degraded),
                 # foco Outland sem hunt da Outland alcançável: sobe de nível como no XP
                 **({"outland_locked": True} if outland_locked else {}),
             },
         )
         await self._go(target.slug if target else None, current, reason)
+
+    def _bonus_tags(self, objective: str, tier_mult: float | None = None) -> list[dict[str, Any]]:
+        """O que entrou no número do plano (etiquetas do card; docs/design/etiquetas-de-bonus.md)."""
+        st = self.ctx.state
+        season = st.season_type()
+        return bonus_tags(
+            objective=objective,
+            xp_bonus=st.xp_bonus,
+            shop=st.shop,
+            rules=getattr(self.ctx.catalog, "rules", None),
+            season=season,
+            shield=st.novice_shield(),
+            now=st.server_now(self.now()),
+            tier_mult=tier_mult,
+        )
 
     async def _stone_target(
         self, cat: Any, options: list[Any]

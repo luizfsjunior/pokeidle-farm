@@ -214,6 +214,7 @@ class Progress:
             gold=float(st.gold) if st.gold is not None else None,
             season=st.season_type(now),
             season_end=_season_end(st.season),
+            novice_shield=st.novice_shield(),
         )
         hunts = [HuntRef(h.slug, h.level, h.species_id) for h in cat.hunts.values()]
         try:

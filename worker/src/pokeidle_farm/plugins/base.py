@@ -59,6 +59,8 @@ class AccountStateView:
     xp_event: dict[str, Any] | None = None
     season: dict[str, Any] | None = None  # estado.diaSazonal ({tipo, fim, chave})
     battle_pass: dict[str, Any] | None = None  # estado.passe ({degrau, ultimo, total...})
+    # estado.loja: boosts ({xp, pokexp, loot...: até quando}), medianaServidor (Shield do Novato)
+    shop: dict[str, Any] | None = None
     # no Pokécenter (estado.noCentro / campo do centro): a caça está parada até curar e voltar
     in_center: bool | None = None
     # tier escolhido da Outland (estado.outlandTier; id 101–140 ou degrau antigo 1–8, ver outland_model)
@@ -97,6 +99,14 @@ class AccountStateView:
         if not isinstance(s.get("tipo"), str) or not isinstance(end, int | float):
             return None
         return s["tipo"].upper() if self.server_now(now).timestamp() * 1000 < end else None
+
+    def novice_shield(self) -> bool:
+        """Shield do Novato (dia-sazonal.mjs, escudoSazonal): nível do treinador abaixo da mediana dos
+        veteranos (`estado.loja.medianaServidor`). Sem a mediana, False (o modelo fica como era)."""
+        alvo = (self.shop or {}).get("medianaServidor")
+        if not isinstance(alvo, int | float) or alvo <= 1 or not isinstance(self.level, int):
+            return False
+        return self.level < alvo
 
     def server_now(self, now: datetime | None = None) -> datetime:
         """Relógio do servidor (o local, se o offset ainda não é conhecido)."""

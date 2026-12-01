@@ -238,10 +238,21 @@ class AccountSession:
         await self.plugins.restart(name, self.bus, configs, self._make_ctx)
         return True
 
+    def owned_pokemon(self) -> list[dict[str, Any]]:
+        """Os pokémon da conta que o jogo mandou (perfil de combate, com o nível mais novo)."""
+        tr = self._translator
+        return [
+            {**p, "id": pid, "level": tr.pokemon_levels.get(pid, p.get("level"))}
+            for pid, p in tr.pokemon_profiles.items()
+        ]
+
+    def species_catalog(self) -> Any:
+        return self._species()
+
     def _copy_progress(self) -> None:
         tr, sv = self._translator, self.state_view
         sv.trainer_xp, sv.xp_bonus, sv.xp_event = tr.trainer_xp, tr.xp_bonus, tr.xp_event
-        sv.season, sv.battle_pass = tr.season, tr.battle_pass
+        sv.season, sv.battle_pass, sv.shop = tr.season, tr.battle_pass, tr.shop
         self._share_species()
 
     def _share_species(self) -> None:

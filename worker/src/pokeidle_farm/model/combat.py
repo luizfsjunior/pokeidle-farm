@@ -200,6 +200,9 @@ class Rules:
     wild_dmg_mult: float = 1.8
     potencies: tuple[tuple[float, float], ...] = ((0.0, 100.0),)  # (bônus, chance %)
     season: str | None = None  # tipo do dia sazonal (estado.diaSazonal.tipo), enquanto valer
+    # Shield do Novato (dia-sazonal.mjs, escudoSazonal): treinador abaixo da mediana dos veteranos não
+    # sofre o lado ruim do dia; o tipo do selvagem não conta (nem para bater ×2, nem para apanhar ÷4)
+    novice_shield: bool = False
 
     @classmethod
     def from_welcome(cls, rules: dict[str, Any]) -> Rules:
@@ -276,7 +279,9 @@ class Attacker:
         d = wild_st["def"] if physical else wild_st["spDef"]
         eff = effectiveness(mtype, wild_types, self.rules.table, self.rules.amplification)
         stab = mtype in self.f.species.types if stab is None else stab
-        season = season_factor(self.rules.season, self.f.species.types, wild_types)
+        season = season_factor(
+            self.rules.season, self.f.species.types, () if self.rules.novice_shield else wild_types
+        )
         return hit_damage(self.f.level, power, a, d, stab, eff) * season
 
     def _basic_type(self, wild_types: tuple[str, ...]) -> str:
@@ -322,6 +327,7 @@ def wild_damage(
     if duration_s <= 0:
         return 0.0
     wst = wild.stats()
+    wild_side = () if rules.novice_shield else wild.species.types  # Shield do Novato
     moves = []
     for m in wild.species.moves:
         if m.learn_level > wild.level:
@@ -331,12 +337,12 @@ def wild_damage(
         d = my_stats["def"] if physical else my_stats["spDef"]
         eff = effectiveness(m.type, me.species.types, rules.table, rules.amplification)
         dmg = hit_damage(wild.level, m.power, a, d, m.type in wild.species.types, eff)
-        dmg *= season_factor(rules.season, wild.species.types, me.species.types)
+        dmg *= season_factor(rules.season, wild_side, me.species.types)
         moves.append((dmg, m.cooldown_ms / 1000))
     btype = wild.species.types[0]
     beff = effectiveness(btype, me.species.types, rules.table, rules.amplification)
     basic = hit_damage(wild.level, BASIC_POWER, wst["atk"], my_stats["def"], True, beff)
-    basic *= season_factor(rules.season, wild.species.types, me.species.types)
+    basic *= season_factor(rules.season, wild_side, me.species.types)
     ready = [0.0] * len(moves)
     basic_at = 0.0
     t = total = 0.0

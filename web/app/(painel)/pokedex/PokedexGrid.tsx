@@ -9,6 +9,7 @@ import { RARITY_PT, captureChance, captureFactor, loadGameRules, loadSpeciesInfo
 import { usePanel } from "@/lib/query/hooks";
 import { ago, num } from "@/lib/format";
 import type { Atlas } from "@/lib/sprites";
+import { BestCaptor } from "./BestCaptor";
 
 export type DexSpecies = {
   species_id: number;
@@ -308,6 +309,10 @@ export function PokedexGrid({ species, hunts, dex, atlas, hasProfile, accountId,
                         hunts={huntsBySpecies.get(sel.species_id) ?? []} balls={balls} level={level} />
                     </>
                   )
+              )}
+              {accountId && (huntsBySpecies.get(sel.species_id) ?? []).length > 0 && (
+                <BestCaptor key={`captor-${sel.species_id}-${accountId}`} accountId={accountId} speciesId={sel.species_id}
+                  speciesName={sel.name ?? `#${sel.species_id}`} />
               )}
               <SpeciesExtra id={sel.species_id} stage={sel.stage}
                 inHunt={(formsOf.get(keyOf(sel)) ?? [sel]).some((f) => (huntsBySpecies.get(f.species_id) ?? []).length > 0)} />
