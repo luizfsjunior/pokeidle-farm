@@ -65,6 +65,7 @@ class Account:
     gold_reserve: float = 5_000  # o restock não gasta abaixo disso
     season: str | None = None  # tipo do dia sazonal
     season_end: datetime | None = None
+    novice_shield: bool = False  # Shield do Novato: o tipo do dia não fortalece o selvagem
     # sem a pedra da próxima evolução, vai buscá-la quando faltar `stone_lead` níveis ou menos
     farm_stones: bool = True
     stone_lead: int = 0
@@ -158,7 +159,7 @@ def plan_to(
     evolve: bool = True,
     stone_chances: tuple[float, float, float] = STONE_CHANCE_BY_POSITION,
 ) -> Plan:
-    rules = Rules.from_welcome(rules_raw)
+    rules = replace(Rules.from_welcome(rules_raw), novice_shield=account.novice_shield)
     cache = _Cache(rules, n_kills)
     wild = {
         h.species_id: SpeciesData.from_raw(raw_species[h.species_id])

@@ -590,3 +590,15 @@ async def test_plan_without_catalog_does_not_count_as_a_plan():
     h.ctx.catalog = CATALOG
     await h.plugin.on_event(Event(account_id=uuid4(), session_id=uuid4(), type="kill", data={}))
     assert h.events("gems.plan")[-1]["reason"] == "interval"  # já no próximo abate
+
+
+def test_xp_options_use_current_bonus_when_known():
+    """Com o bonusXp do estado, o XP por abate é a fórmula × os bônus de agora (etiquetas-de-bonus.md)."""
+    from pokeidle_farm.xp_model import xp_options
+
+    rate = {"caterpie": (1000.0, "measured"), "tauros": (500.0, "level")}
+    book = {"caterpie": (1300.0, 100.0)}  # medida com um boost que já acabou
+    opts = {o.slug: o for o in xp_options(CATALOG, 10, rate, book, xp_mult=1.5)}
+    assert opts["caterpie"].xp_per_kill == pytest.approx(8 * 1.5)
+    assert opts["caterpie"].xp_source == "bonus"
+    assert opts["tauros"].xp_per_kill == pytest.approx(68 * 1.5)

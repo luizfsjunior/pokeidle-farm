@@ -1112,3 +1112,16 @@ button.danger:disabled { opacity: .5; }
 .db-usage-total p { margin: .5rem 0 0; }
 .db-usage-grid { display: grid; gap: 1rem; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .db-usage-grid table { min-width: 0; }
+
+/* etiquetas de bônus do plano (épico E) */
+.bonus-tags .chip.is-counted { color: var(--good); }
+.bonus-tags .chip.is-missing { color: var(--warning); }
+.bonus-tags .chip.is-na { opacity: .7; }
+
+/* hunts favoritas (épico E4) */
+.pick-list li { display: flex; gap: .3rem; align-items: stretch; }
+.pick-list li > button:first-child { flex: 1; min-width: 0; }
+.pick-list button.fav-star { width: auto; flex: 0 0 auto; justify-content: center; padding: 0 .6rem; color: var(--text-muted); }
+.pick-list button.fav-star.is-on { color: var(--gold); }
+.fav-chip { border: 1px solid var(--border); cursor: pointer; }
+.fav-chip:disabled { opacity: .55; cursor: default; }

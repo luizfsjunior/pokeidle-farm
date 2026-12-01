@@ -294,3 +294,26 @@ def test_model_rates_keeps_both_season_caches():
     assert water < normal  # o Horsea do dia apanha ÷4
     assert len(m._caches) == 2
     assert m.rates(hunts, prof, raw, rules)["horsea"] == normal  # o cache normal continua lá
+
+
+def test_novice_shield_ignores_the_wild_side_of_the_day():
+    """Shield do Novato (dia-sazonal.mjs): o tipo do selvagem não conta (analise-guias-2026-11-25.md, P1)."""
+    from dataclasses import replace
+
+    from pokeidle_farm.model.combat import wild_damage
+
+    me = Fighter(BULBA, 23, {s: 27 for s in STATS}, 1.6, 1.05)
+    wild = Fighter(FIRE_MON, 10, {s: 15 for s in STATS}, 1.0, 1.0)
+    day = replace(RULES, season="FIRE")
+    shield = replace(day, novice_shield=True)
+    # dia de Fogo contra um selvagem de Fogo: sem o Shield, a Bulba bate ÷4; com ele, como num dia comum
+    normal = kills_per_hour(me, FIRE_MON, 10, RULES)
+    assert kills_per_hour(me, FIRE_MON, 10, day) < normal
+    assert kills_per_hour(me, FIRE_MON, 10, shield) == normal
+    # e o selvagem do dia não bate ×2
+    st = me.stats()
+    assert wild_damage(wild, me, st, 30, shield) == wild_damage(wild, me, st, 30, RULES)
+    assert wild_damage(wild, me, st, 30, day) > wild_damage(wild, me, st, 30, RULES)
+    # o nosso do tipo do dia continua com o ×2
+    grass = replace(RULES, season="GRASS", novice_shield=True)
+    assert kills_per_hour(me, FIRE_MON, 10, grass) > normal

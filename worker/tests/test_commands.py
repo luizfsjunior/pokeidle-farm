@@ -406,3 +406,33 @@ async def test_focus_set_catch_all_and_train(rig):
     cfg = rig.store.configs[acc.id]
     assert cfg["restock"][1]["focus"] == "gold_xp_drop"
     assert cfg["team_train"] == (False, {"target_level": 250})  # fora do XP, desliga
+
+
+async def test_captor_rank_simulates_the_account_pokemon(rig):
+    from types import SimpleNamespace
+
+    from .test_captor import RAW2, _mon
+    from .test_combat_model import WELCOME_RULES
+
+    acc = farm(rig.store, "farm1")
+    await rig.boot()
+    s = rig.sessions[0]
+    hunts = {
+        "charmander": SimpleNamespace(slug="charmander", level=20, species_id=4, name="Charmander"),
+        "charmander_alto": SimpleNamespace(
+            slug="charmander_alto", level=500, species_id=4, name="Charmander"
+        ),
+    }
+    s.catalog = SimpleNamespace(hunts=hunts, rules=WELCOME_RULES)  # type: ignore[attr-defined]
+    s.state_view = SimpleNamespace(level=100)  # type: ignore[attr-defined]
+    c = await rig.cmd(acc, "captor.rank", species_id=4)
+    assert c["status"] == "failed" and "catálogo" in c["error"]  # sem a Pokédex
+    s.species_catalog = lambda: SimpleNamespace(raw=RAW2)  # type: ignore[attr-defined]
+    s.owned_pokemon = lambda: [_mon(1, 1, 30, slot=0), _mon(2, 7, 30)]  # type: ignore[attr-defined]
+    c = await rig.cmd(acc, "captor.rank", species_id=4)
+    assert c["status"] == "done", c["error"]
+    r = c["result"]
+    assert r["hunt"] == "charmander" and r["locked"] is False  # a mais alta liberada no nível 100
+    assert [x["pokemon_id"] for x in r["ranking"]] == [2, 1]
+    c = await rig.cmd(acc, "captor.rank", species_id=116)
+    assert c["status"] == "failed" and "nenhuma hunt" in c["error"]
