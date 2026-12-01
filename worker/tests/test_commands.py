@@ -434,5 +434,11 @@ async def test_captor_rank_simulates_the_account_pokemon(rig):
     r = c["result"]
     assert r["hunt"] == "charmander" and r["locked"] is False  # a mais alta liberada no nível 100
     assert [x["pokemon_id"] for x in r["ranking"]] == [2, 1]
+    # a gaveta da hunt pede aquela hunt, mesmo trancada
+    c = await rig.cmd(acc, "captor.rank", species_id=4, hunt="charmander_alto")
+    assert c["status"] == "done", c["error"]
+    assert c["result"]["hunt"] == "charmander_alto" and c["result"]["locked"] is True
+    c = await rig.cmd(acc, "captor.rank", species_id=4, hunt="outra")
+    assert c["status"] == "failed" and "não é de" in c["error"]
     c = await rig.cmd(acc, "captor.rank", species_id=116)
     assert c["status"] == "failed" and "nenhuma hunt" in c["error"]
