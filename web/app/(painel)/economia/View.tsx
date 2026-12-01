@@ -8,6 +8,7 @@ import { Bar, ErrorNote, Fold, Kpi, PageHeader, Panel } from "@/components/Page"
 import { ago, dateTime, num } from "@/lib/format";
 import { ORB_FEE, usd, USD_PER_ORB } from "@/lib/money";
 import { useAccounts, usePanel } from "@/lib/query/hooks";
+import { loadPowerPerGem, type PowerSale, type PowerSpecies } from "@/lib/evolve";
 import { loadListingVerdicts, VERDICT_CLASS, type ListingVerdict } from "@/lib/prices";
 import { STATUS_LABEL } from "@/lib/sales";
 import { loadEvaluation, type EvalRow } from "./evaluation";
@@ -50,6 +51,7 @@ export function EconomyView() {
         <SalesBlock d={sales} conta={conta} nicks={nicks} />
         <DropsBlock d={market} />
         <ShowcaseBlock />
+        <PowerBlock />
         {ev && ev.accounts.length > 1 && !conta && <PerAccount rows={ev.accounts} />}
         {ev && <Fold title="Custos do mês" meta={ev.total?.cost_usd != null ? usd(ev.total.cost_usd) : "não informado"}>
           <SettingsForm initial={ev.settings} />
@@ -212,15 +214,85 @@ function ShowcaseBlock() {
       ) : (
         <div className="table-scroll">
           <table>
-            <thead><tr><th>Pokémon</th><th className="r">Nv</th><th className="r">Nota</th><th className="r">Pedido</th><th className="r">Justo</th><th className="r">Diferença</th><th>Veredito</th></tr></thead>
+            <thead><tr><th>Pokémon</th><th className="r">Nv</th><th className="r">Nota</th><th className="r">Pedido</th><th className="r">Justo</th><th className="r">Diferença</th><th>Veredito</th><th className="r" title="Poder do anúncio ÷ preço pedido">Poder/💎</th></tr></thead>
             <tbody>
-              {!q.data && <LdRows cols={7} rows={5} />}
+              {!q.data && <LdRows cols={8} rows={5} />}
               {rows.slice(0, 60).map((r) => <ShowcaseRow key={r.listing_id} r={r} />)}
             </tbody>
           </table>
         </div>
       )}
     </Fold>
+  );
+}
+
+/**
+ * Força por gema (docs/design/lucro-evoluir-e-forca-por-gema.md): quanto poder cada gema comprou nas vendas dos
+ * últimos 30 dias. O poder do jogo cresce em linha reta com o nível, então "no Nv 100" compara só o nascimento.
+ */
+function PowerBlock() {
+  const q = usePanel(["forca-por-gema"], loadPowerPerGem, { staleTime: 30 * 60_000 });
+  const d = q.data;
+  return (
+    <Fold title="Força por gema" flush meta={d ? `${num(d.species.length)} espécies com 5+ vendas` : undefined}>
+      <p className="small muted" style={{ margin: 0, padding: ".6rem 1rem" }}>
+        Poder ÷ preço pago, nas vendas de outros jogadores dos últimos 30 dias (sem as fora da curva). O poder do jogo é
+        nível × força de nascimento, então um pokémon de nível alto vendido barato compra muito poder por gema; o
+        &quot;Nv 100&quot; tira o nível e compara só o nascimento. Comprar nunca é de uma conta nossa.
+      </p>
+      {q.error ? <p className="panel-empty">{q.error.message}</p> : (
+        <>
+          <h4 style={{ margin: ".2rem 1rem .4rem" }}>As vendas que mais deram poder por gema</h4>
+          <div className="table-scroll">
+            <table>
+              <thead><tr><th>Pokémon</th><th className="r">Nv</th><th className="r">Poder</th><th className="r">Nv 100</th><th className="r">Preço</th><th className="r">Poder/💎</th><th>Quando</th></tr></thead>
+              <tbody>
+                {!d && <LdRows cols={7} rows={5} />}
+                {d?.deals.map((r) => <DealRow key={r.sale_id} r={r} />)}
+              </tbody>
+            </table>
+          </div>
+          <h4 style={{ margin: ".8rem 1rem .4rem" }}>Por espécie (mediana)</h4>
+          <div className="table-scroll">
+            <table>
+              <thead><tr><th>Espécie</th><th className="r">Vendas</th><th className="r">Nv</th><th className="r">Preço</th><th className="r">Poder/💎</th><th className="r">Nv 100</th><th className="r">Nv 100/💎</th></tr></thead>
+              <tbody>
+                {!d && <LdRows cols={7} rows={5} />}
+                {d?.species.slice(0, 25).map((r) => <PowerRow key={`${r.species_id}-${r.shiny}`} r={r} />)}
+              </tbody>
+            </table>
+          </div>
+        </>
+      )}
+    </Fold>
+  );
+}
+
+function DealRow({ r }: { r: PowerSale }) {
+  return (
+    <tr>
+      <td>{r.name ?? `#${r.species_id}`}{r.shiny && " ✨"}{r.potency != null && <span className="muted small"> P{r.potency}</span>}</td>
+      <td className="r num">{num(r.level)}</td>
+      <td className="r num">{num(r.power)}</td>
+      <td className="r num">{num(r.power100)}</td>
+      <td className="r num">{num(r.price)}</td>
+      <td className="r num"><strong>{num(r.power_per_gem, { compact: true })}</strong></td>
+      <td className="small muted">{ago(r.sold_at)}</td>
+    </tr>
+  );
+}
+
+function PowerRow({ r }: { r: PowerSpecies }) {
+  return (
+    <tr>
+      <td>{r.name ?? `#${r.species_id}`}{r.shiny && " ✨"}</td>
+      <td className="r num">{num(r.sales)}</td>
+      <td className="r num">{num(r.level)}</td>
+      <td className="r num">{num(r.price)}</td>
+      <td className="r num"><strong>{num(r.power_per_gem, { compact: true })}</strong></td>
+      <td className="r num">{num(r.power100)}</td>
+      <td className="r num">{num(r.power100_per_gem, { compact: true })}</td>
+    </tr>
   );
 }
 
@@ -243,6 +315,7 @@ function ShowcaseRow({ r }: { r: ListingVerdict }) {
       <td className="r num" title={`${num(r.sales)} vendas parecidas`}>{num(r.fair, { compact: true })}</td>
       <td className="r num">{r.diff_pct != null && r.confidence === "ok" ? diffText(r.diff_pct) : "—"}</td>
       <td><span className={`mini-selo ${VERDICT_CLASS[r.verdict]}`}>{r.verdict}</span></td>
+      <td className="r num" title={r.power != null ? `poder ${num(r.power)}` : undefined}>{r.power_per_gem == null ? "—" : num(r.power_per_gem, { compact: true })}</td>
     </tr>
   );
 }
