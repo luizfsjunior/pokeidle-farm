@@ -319,6 +319,12 @@ export function qualityPercentile(q: number): number {
   return Math.min(1, Math.max(0, acc / 100));
 }
 
+/** Chance (0–1) de um nascimento cair em cada degrau de qualidade t1–t5 (os cortes do percentil do jogo). */
+export function qualityTierChances(): number[] {
+  const cuts = [0, ...CUTS_QUALITY, 1];
+  return cuts.slice(1).map((c, i) => c - cuts[i]);
+}
+
 export const tierPotency = (p: number) => Math.min(5, Math.max(1, Math.round(p)));
 export const tierQuality = (q: number) => byCuts(qualityPercentile(q), CUTS_QUALITY);
 export const tierIvSum = (s: number) => byCuts((s - IV_SUM_MIN) / (IV_SUM_MAX - IV_SUM_MIN), CUTS_IV);
