@@ -38,9 +38,14 @@ dono. Nenhuma tabela nova.
 - O nível médio aparece ao lado do nome: um ativo mais alto rende mais, e a tabela não normaliza isso.
 - Em 01/12, uns 45% das linhas dos últimos 14 dias vinham sem ativo conhecido (`active_species_id = 0`) ou sem hunt, e ficam de fora.
 
+### Simulado
+
+Abaixo do medido, a gaveta mostra **Simulado para <conta>**: o mesmo comando `captor.rank` do melhor captor
+(épico E), agora com o parâmetro opcional `hunt`, simula até 30 pokémon da conta naquela hunt e ordena pelo
+tempo de luta. Serve para quem nunca lutou ali. Sem `hunt`, o comando continua usando a hunt mais alta liberada
+da espécie (a Pokédex não muda). Só simula; não manda nada para o jogo.
+
 ## Fora desta parte
 
-- **Simulado** para quem nunca lutou na hunt: o comando `captor.rank` do épico E (PR #87) já simula os
-  pokémon da conta contra a espécie de uma hunt. Depois do merge dele, a gaveta pode chamar o mesmo comando.
 - **Prey** (F5), raids, oferenda e sacrifício (F4), repetidos (F3) e revenda (F6): dependem de protocolo
   que ainda não foi capturado no navegador, ou do preço justo para vender.

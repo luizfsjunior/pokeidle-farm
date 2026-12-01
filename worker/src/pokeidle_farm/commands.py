@@ -740,6 +740,11 @@ class Supervisor:
         level = getattr(self._view(acc), "level", None)
         open_hunts = [h for h in hunts if not isinstance(level, int) or h.level <= level]
         hunt = (open_hunts or hunts)[-1]  # a mais alta liberada (é onde ela aparece hoje)
+        if p.hunt is not None:
+            chosen = [h for h in hunts if h.slug == p.hunt]
+            if not chosen:
+                raise CommandError(f"a hunt {p.hunt} não é de {p.species_id}")
+            hunt = chosen[0]
         view = self._view(acc)
         season_type = getattr(view, "season_type", None)
         shield = getattr(view, "novice_shield", None)
@@ -757,7 +762,7 @@ class Supervisor:
             "hunt": hunt.slug,
             "hunt_name": getattr(hunt, "name", None),
             "hunt_level": hunt.level,
-            "locked": not open_hunts,
+            "locked": isinstance(level, int) and hunt.level > level,
             "season": rules.season,
             "candidates": len(mons),
             "ranking": [captor_dict(r) for r in ranked[:10]],
@@ -999,6 +1004,8 @@ class CaptorRankParams(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     species_id: int = Field(ge=1)
+    # a gaveta da hunt (F2) simula aquela hunt; sem ela, a mais alta liberada
+    hunt: str | None = None
 
 
 class OutlandTierParams(BaseModel):

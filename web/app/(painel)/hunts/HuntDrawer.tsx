@@ -7,6 +7,7 @@ import { HOLD_HOURS } from "@/components/HuntPicker";
 import { Sprite } from "@/components/Sprite";
 import { num } from "@/lib/format";
 import { useCommand } from "@/lib/useCommand";
+import { BestCaptor } from "../pokedex/BestCaptor";
 import type { Atlas } from "@/lib/sprites";
 
 /** O que a gaveta mostra de uma hunt (montado em hunts/data.ts). */
@@ -106,6 +107,10 @@ export function HuntDrawerProvider({ hunts, accounts, defaultAccount, atlas, loo
               )}
 
               <BestActives hunt={hunt} />
+              {account && (
+                <BestCaptor key={`${hunt.slug}-${account}`} accountId={account} speciesId={hunt.speciesId} speciesName={hunt.title}
+                  hunt={hunt.slug} title={`Simulado para ${acc?.nick ?? "a conta"}`} inHunt />
+              )}
 
               {hunt.measured.length > 0 && (
                 <div className="facts">

@@ -32,19 +32,29 @@ function effText(e: number): string {
  * A bola só vai no selvagem derrubado, então quem derruba mais rápido tenta mais vezes por hora. O worker simula
  * na hora (comando captor.rank), com os pokémon que o jogo mandou da conta.
  */
-export function BestCaptor({ accountId, speciesId, speciesName }: { accountId: string; speciesId: number; speciesName: string }) {
+export function BestCaptor({ accountId, speciesId, speciesName, hunt, title = "Melhor captor", inHunt = false }: {
+  accountId: string; speciesId: number; speciesName: string;
+  hunt?: string; // a gaveta da hunt (épico F2) simula aquela hunt; sem ela, o worker usa a mais alta liberada
+  title?: string;
+  inHunt?: boolean; // na gaveta da hunt: o texto fala de abates, sem a tabela de qualidade da captura
+}) {
   const { send, cmd, error, busy } = useCommand();
-  const done = cmd?.status === "done" && cmd.params?.species_id === speciesId ? (cmd.result as unknown as CaptorResult) : null;
+  const done = cmd?.status === "done" && cmd.params?.species_id === speciesId && (hunt == null || cmd.params?.hunt === hunt)
+    ? (cmd.result as unknown as CaptorResult) : null;
   const tiers = qualityTierChances();
   return (
     <div className="dex-section stack" style={{ gap: ".4rem" }}>
-      <div className="with-hint"><h3 style={{ margin: 0 }}>Melhor captor</h3><Hint>
-        A bola só vai no selvagem derrubado: quem derruba mais rápido tenta mais vezes por hora. O worker simula a hunt de{" "}
-        {speciesName} com até 30 pokémon da conta (a equipe primeiro, depois os de nível mais alto) e ordena pelo tempo de
-        luta por selvagem. Conta tipos, golpes, recargas, potência, shiny e o dia sazonal (com o Shield do Novato).
+      <div className="with-hint"><h3 style={{ margin: 0 }}>{title}</h3><Hint>
+        {inHunt
+          ? "Quem derruba mais rápido faz mais abates por hora, e mais XP e ouro. "
+          : "A bola só vai no selvagem derrubado: quem derruba mais rápido tenta mais vezes por hora. "}
+        O worker simula a hunt de {speciesName} com até 30 pokémon da conta (a equipe primeiro, depois os de nível mais
+        alto) e ordena pelo tempo de luta por selvagem. Conta tipos, golpes, recargas, potência, shiny e o dia sazonal
+        (com o Shield do Novato).
       </Hint></div>
       <div>
-        <button type="button" className="small" disabled={busy} onClick={() => void send(accountId, "captor.rank", { species_id: speciesId })}>
+        <button type="button" className="small" disabled={busy || !accountId}
+          onClick={() => void send(accountId, "captor.rank", hunt ? { species_id: speciesId, hunt } : { species_id: speciesId })}>
           {done ? "Calcular de novo" : "Calcular"}
         </button>
       </div>
@@ -87,7 +97,7 @@ export function BestCaptor({ accountId, speciesId, speciesName }: { accountId: s
           )}
         </>
       )}
-      <details className="more">
+      {!inHunt && <details className="more">
         <summary>Chance de cada faixa de qualidade</summary>
         <table className="moves">
           <thead><tr><th scope="col">Qualidade</th><th scope="col">Chance</th><th scope="col">Capturas para sair uma</th></tr></thead>
@@ -104,7 +114,7 @@ export function BestCaptor({ accountId, speciesId, speciesName }: { accountId: s
         <p className="small muted" style={{ margin: ".3rem 0 0" }}>
           A qualidade sai no nascimento, a mesma tabela para toda espécie (BANDAS_QUALIDADE do jogo); a bola não muda a faixa.
         </p>
-      </details>
+      </details>}
     </div>
   );
 }
