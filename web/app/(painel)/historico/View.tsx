@@ -103,8 +103,8 @@ export function HistoryView() {
                       <td className="r num" title={s.attempts ? `${num(s.attempts)} bolas, ${pct(s.captures / s.attempts)} de acerto` : undefined}>
                         {num(s.captures)}{s.shinies > 0 && <span className="small"> ({num(s.shinies)} ✨)</span>}
                       </td>
-                      <td className="r num" title="Minutos com pelo menos um abate">
-                        {num(s.minutes / 60)} h<span className="muted small"> ({pct(s.minutes / (s.days.length * 1440), 0)})</span>
+                      <td className="r num" title="Minutos com pelo menos um abate; o % conta desde o primeiro dia com dados da conta">
+                        {num(s.minutes / 60)} h{s.trackedMinutes > 0 && <span className="muted small"> ({pct(Math.min(1, s.minutes / s.trackedMinutes), 0)})</span>}
                       </td>
                       <td className="r num">{num(s.disconnects)}</td>
                       <td className="r num" title={`gemas na conta; drops do período valem ${num(s.gemsDrops)} gemas no Mercado`}>

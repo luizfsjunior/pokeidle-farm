@@ -224,6 +224,14 @@ function ShowcaseBlock() {
   );
 }
 
+/** Diferença do pedido para o justo: em % até 10×; acima disso em vezes, e anúncio absurdo (9007 tri) vira "> 1000×". */
+function diffText(diffPct: number): string {
+  const ratio = 1 + diffPct / 100;
+  if (ratio > 1000) return "> 1000×";
+  if (ratio >= 10) return `${num(ratio, { compact: true })}×`;
+  return `${diffPct > 0 ? "+" : ""}${num(diffPct)}%`;
+}
+
 function ShowcaseRow({ r }: { r: ListingVerdict }) {
   return (
     <tr>
@@ -233,7 +241,7 @@ function ShowcaseRow({ r }: { r: ListingVerdict }) {
       <td className="r num">{num(r.grade)}</td>
       <td className="r num">{num(r.price, { compact: true })}</td>
       <td className="r num" title={`${num(r.sales)} vendas parecidas`}>{num(r.fair, { compact: true })}</td>
-      <td className="r num">{r.diff_pct != null && r.confidence === "ok" ? `${r.diff_pct > 0 ? "+" : ""}${num(r.diff_pct)}%` : "—"}</td>
+      <td className="r num">{r.diff_pct != null && r.confidence === "ok" ? diffText(r.diff_pct) : "—"}</td>
       <td><span className={`mini-selo ${VERDICT_CLASS[r.verdict]}`}>{r.verdict}</span></td>
     </tr>
   );
