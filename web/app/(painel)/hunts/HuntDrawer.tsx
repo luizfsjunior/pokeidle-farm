@@ -20,7 +20,7 @@ export type HuntDetail = {
   measured: { label: string; value: string }[]; // números medidos no período, se a conta passou por lá
   here: string[]; // nicks que estão nela agora
   actives: ActiveRow[]; // melhor pokémon ativo nesta hunt, medido (F2), XP/h primeiro
-  activesDays: number; // dias que a medição cobre (kill_minute vive 14)
+  activesDays: number; // dias que a medição cobre (kill_minute + kill_day, até 90)
 };
 
 /** Quanto uma espécie de pokémon ativo rendeu nesta hunt, numa conta (função hunt_actives). */
@@ -133,7 +133,7 @@ export function HuntOpen({ slug, children }: { slug: string; children: React.Rea
 
 /**
  * Melhor pokémon nesta hunt (épico F2): cada espécie que foi a ativa aqui, por conta, com o que rendeu por
- * hora ativa. Medido em kill_minute; quem nunca lutou aqui não aparece (o simulado vem com o melhor captor).
+ * hora ativa. Medido em kill_minute + kill_day; quem nunca lutou aqui não aparece (o simulado vem com o melhor captor).
  */
 function BestActives({ hunt }: { hunt: HuntDetail }) {
   const rows = hunt.actives;

@@ -29,12 +29,12 @@ contas desde 15/11. Agora o card se chama **Top Catch da semana** e sai sempre:
 `kill_minute` guarda os abates por minuto com a espécie do pokémon ativo. A função `hunt_actives(p_since,
 p_account, p_hunt)` soma, por conta, hunt e ativo: minutos com abate, abates, XP, ouro líquido (abate − poções,
 revives e bolas) e o nível médio do ativo. `security invoker`: a RLS de `kill_minute` limita às contas do
-dono. Nenhuma tabela nova.
+dono. Nenhuma tabela nova. Desde 03/12 também lê os totais diários de `kill_day` (retencao-eventos.md).
 
 - A gaveta da hunt (`/hunts`, clicar no nome) ganhou **Melhor pokémon aqui**: até 8 linhas, XP/h primeiro (o
   objetivo das contas é o nível 300), com a diferença em % para o melhor, abates/h, ouro líquido/h e o tempo
   medido. Menos de 15 minutos medidos não entra (ruído de troca rápida).
-- `kill_minute` vive 14 dias, então a medição cobre no máximo 14 dias, mesmo com o período em 30 ou 90.
+- Até 03/12 a medição cobria no máximo 14 dias (`kill_minute`). Com `kill_day` cobre o período escolhido, até 90 dias.
 - O nível médio aparece ao lado do nome: um ativo mais alto rende mais, e a tabela não normaliza isso.
 - Em 01/12, uns 45% das linhas dos últimos 14 dias vinham sem ativo conhecido (`active_species_id = 0`) ou sem hunt, e ficam de fora.
 

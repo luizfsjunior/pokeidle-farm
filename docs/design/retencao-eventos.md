@@ -52,7 +52,8 @@ Solução definitiva (migration `20261123120000_kill_minute.sql`, `worker/src/po
 - **Quem lia os abates**: `refresh_metric_hourly` (todas as métricas por hora), `evaluation_liquidity` e a tela do
   Mercado no painel. As três leem `kill_minute` mais os abates que ainda estão em `events`, por isso o worker antigo
   continua funcionando até ser atualizado. A tela e a liquidez usam a função nova `dropped_items(since, account)`.
-- **Retenção de `kill_minute`**: 14 dias (a tela do Mercado e a liquidez olham 7).
+- **Retenção de `kill_minute`**: 14 dias (a tela do Mercado e a liquidez olham 7). Desde 03/12, 7 dias mais os totais
+  diários em `kill_day` (seção "kill_minute: 7 dias + totais diários").
 
 Verificação: `supabase/tests/kill_minute_test.sql` grava os mesmos abates como eventos numa conta e como
 `kill_minute` em outra e exige métricas idênticas. Nos dados reais (4 horas de 23/11), a função nova e a antiga deram as
@@ -119,3 +120,26 @@ que é o que faz o banco crescer.
 
 Resultado do épico 0: em 26/11, 390 MB; depois do worker novo e de dois `VACUUM FULL`, 190 MB em 01/12 (`events` 113 MB,
 ~11 mil eventos por dia). A tarefa 0.3 (`market_pokemon_sales`) saiu no épico B (`20261127100000_preco_justo_pokemon.sql`).
+
+## 03/12: kill_minute: 7 dias + totais diários
+
+Migration `20261203120000_kill_minute_7_dias.sql`. `kill_minute` estava em 36 MB com 14 dias e só o Mercado e a
+liquidez precisam do minuto a minuto (7 dias). Agora:
+
+- `kill_minute` guarda hoje e os 7 dias inteiros antes (dia UTC). O corte é por dia inteiro para nunca deixar um dia
+  metade em cada tabela.
+- **`kill_day`**: uma linha por conta, dia, hunt e espécie ativa, com minutos com abate, abates, XP, ouro, poções e
+  revives, bolas (ouro, tentativas, sucessos), soma do nível do ativo e a última chance de captura do dia. Fica 90 dias.
+  São poucas dezenas de linhas por dia. Os drops por item não vão para lá (ninguém olha mais de 7 dias).
+- `prune_events()` (04:23 UTC) soma em `kill_day` os dias que saem de `kill_minute` e apaga esses minutos na mesma
+  transação. Um minuto que o worker reenvia atrasado para um dia que já saiu é somado ao total na passada seguinte.
+- `hunt_actives` (melhor pokémon por hunt) e `rank_hunt_stats` (última chance para o rank e as gemas, 14 dias) leem
+  `kill_minute` + `kill_day`. Com isso o melhor pokémon cobre os períodos de 30 e 90 dias do painel, e não só 14.
+  Na parte de `kill_day` o período conta por dia inteiro (o dia do início entra todo).
+- O histórico longo continua vindo de `metric_hourly` / `metric_day`, que não dependem de `kill_minute`.
+
+Resultado esperado: `kill_minute` para de crescer em ~18 MB (metade de hoje). O espaço das linhas apagadas é
+reaproveitado pelas novas; para devolver ao plano é preciso um `VACUUM FULL kill_minute` à mão.
+
+Verificação: `supabase/tests/kill_day_test.sql` confere que o prune leva os dias velhos para `kill_day` sem mudar
+`hunt_actives` nem a última chance, que rodar duas vezes não soma duas vezes e que o minuto atrasado entra no total.
