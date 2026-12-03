@@ -191,7 +191,10 @@ def outland_options(
     n_kills: int = 30,
 ) -> tuple[dict[str, Any], list[OutlandOption]]:
     """(o ativo projetado, as hunts da Outland por gemas/h no tier 1)."""
-    proj = final_form(profile, raw, level)
+    # o ativo no nível em que vai lutar: o dele, se já passou do 150 (antes ficava sempre no 150 e o
+    # ritmo saía uns 4× menor para quem já está no 900)
+    own = profile.get("level")
+    proj = final_form(profile, raw, max(level, own) if isinstance(own, int) else level)
     fighter = fighter_from_profile(proj, raw, rules_raw)
     if fighter is None or not rules_raw.get("tabelaTipos"):
         return proj, []
