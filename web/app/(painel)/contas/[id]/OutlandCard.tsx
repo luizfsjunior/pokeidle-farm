@@ -44,7 +44,7 @@ export function OutlandCard({ data, progress = null }: { data: OutlandPotentialD
           Antes do 150 não há gema de verdade: as pedras ficam a 2 gemas com filas de semanas. Na Outland caem os fragmentos
           (Key, Shiny Stone e Bicycle, 1 em 250 mil abates cada) e o Bronze Boss Token (1 em 10 mil). O tier da Outland
           multiplica esses drops e sobe com o nível do treinador: ×1 até o 499, ×1,1 no 500, ×2 no 2.250. O selvagem é o
-          mesmo em todos. Abates/h previstos pelo simulador com {data.active_name ?? "o ativo"} no {data.goal_level};
+          mesmo em todos. Abates/h previstos pelo simulador com {data.active_name ?? "o ativo"} no nível dele (no mínimo {data.goal_level});
           preço = mediana das vendas reais, menos 15% de comissão; US$ 0,009 por gema. Não conta shiny: não há shiny nas
           hunts da Outland.
         </Hint></div>

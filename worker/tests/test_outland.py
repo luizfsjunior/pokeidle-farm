@@ -162,3 +162,15 @@ def test_potential_tags_drop_what_is_temporary():
         ]
     )
     assert [t["status"] for t in tags] == ["na", "na", "na", "missing", "counted"]
+
+
+def test_active_above_150_is_simulated_at_its_own_level():
+    """Quem já passou do 150 luta na Outland com o nível que tem (antes a estimativa usava o 150)."""
+    from pokeidle_farm.outland_model import outland_options
+
+    hunts = [("out_water", "Goldeen", 150, 116)]
+    prices = {"Key Fragment": 200.0}
+    low, lo = outland_options(hunts, PROFILE, RAW, RULES, prices, n_kills=20)
+    high, hi = outland_options(hunts, {**PROFILE, "level": 400}, RAW, RULES, prices, n_kills=20)
+    assert low["level"] == 150 and high["level"] == 400
+    assert hi[0].kills_per_hour > lo[0].kills_per_hour
