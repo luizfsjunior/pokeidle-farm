@@ -20,6 +20,7 @@ from __future__ import annotations
 import asyncio
 import contextlib
 from collections.abc import Awaitable, Callable
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta
 from typing import Any, ClassVar, Literal
 from uuid import UUID
@@ -47,7 +48,8 @@ from ..outland_model import (
 )
 from ..pace import PaceBook, rates_for
 from ..progress import Progress
-from ..xp_model import xp_option_dict, xp_options
+from ..weekly_model import prey_card, prey_kph_mult, season_day
+from ..xp_model import XpOption, xp_option_dict, xp_options
 from .base import Plugin, PluginContext
 
 
@@ -571,6 +573,7 @@ class GemsPlugin(Plugin):
             )
             if o.slug not in unsafe
         ]
+        options, prey = self._with_prey(cat, options)
         best = options[0] if options and options[0].xp_per_hour > 0 else None
         current = self.switch.current
         here = next((o for o in options if o.slug == current), None)
@@ -605,12 +608,44 @@ class GemsPlugin(Plugin):
                 "options": [xp_option_dict(o) for o in options[: self.cfg.preview]],
                 "stone_hunt": stone_data,
                 "bonuses": self._bonus_tags("xp"),
+                "prey": prey,
                 "degraded": list(self._degraded),
                 # foco Outland sem hunt da Outland alcançável: sobe de nível como no XP
                 **({"outland_locked": True} if outland_locked else {}),
             },
         )
         await self._go(target.slug if target else None, current, reason)
+
+    def _with_prey(
+        self, cat: Any, options: list[XpOption]
+    ) -> tuple[list[XpOption], dict[str, Any] | None]:
+        """Publica o XP/h por espécie (o plugin prey escolhe por ele) e aplica o bônus do Prey de hoje
+        nas hunts da espécie escolhida (estimativa: `weekly_model.prey_kph_mult`)."""
+        by_species: dict[int, float] = {}
+        for o in options:
+            h = cat.hunts.get(o.slug)
+            if h is not None and o.xp_per_hour > by_species.get(h.species_id, 0.0):
+                by_species[h.species_id] = o.xp_per_hour
+        self.ctx.state.xp_by_species = by_species
+        now_ms = self.ctx.state.server_now(self.now()).timestamp() * 1000
+        card = prey_card(self.ctx.state.automation, season_day(now_ms))
+        mult = prey_kph_mult(card)
+        if card is None or card.pick is None or mult == 1.0:
+            return options, None
+        boosted = [
+            replace(o, kills_per_hour=o.kills_per_hour * mult, xp_per_hour=o.xp_per_hour * mult)
+            if getattr(cat.hunts.get(o.slug), "species_id", None) == card.pick
+            else o
+            for o in options
+        ]
+        boosted.sort(key=lambda o: (-o.xp_per_hour, o.slug))
+        info = {
+            "species_id": card.pick,
+            "bonus": card.bonus,
+            "stars": card.stars,
+            "mult": round(mult, 3),
+        }
+        return boosted, info
 
     def _bonus_tags(self, objective: str, tier_mult: float | None = None) -> list[dict[str, Any]]:
         """O que entrou no número do plano (etiquetas do card; docs/design/etiquetas-de-bonus.md)."""

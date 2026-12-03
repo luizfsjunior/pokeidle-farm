@@ -598,3 +598,98 @@ class ActionGateway:
         log.info("%s %s", type_, data.get("action"))
         if self.record:
             await self.record(type_, data)
+
+
+# --- Prey, raid e Sacrifício (docs/design/raids-oferenda-prey-sacrificio.md; app.js, 03/12) ---
+
+
+class PreyRoll(ActionSpec):
+    """Roletada do Prey. `categoria` "tudo" (a do dia, grátis) sorteia as 9 espécies, o bônus e as
+    estrelas; o worker não manda as outras (custam ouro, dobrando)."""
+
+    name: ClassVar[str] = "prey.roletar"
+    description: ClassVar[str] = "Faz a roletada grátis do Prey do dia"
+    result_model: ClassVar[type[BaseModel]] = Ack
+    min_interval_s: ClassVar[float] = 60.0
+
+    cartela: int = Field(0, ge=0, le=1)
+    dia: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+
+    def to_wire(self) -> dict[str, Any]:
+        return {
+            "t": "prey.roletar",
+            "cartela": self.cartela,
+            "categoria": "tudo",
+            "dia": self.dia,
+            "n": 0,
+        }
+
+
+class PreyChoose(ActionSpec):
+    name: ClassVar[str] = "prey.escolher"
+    description: ClassVar[str] = "Escolhe a espécie do Prey do dia (da lista sorteada)"
+    result_model: ClassVar[type[BaseModel]] = Ack
+    min_interval_s: ClassVar[float] = 60.0
+
+    cartela: int = Field(0, ge=0, le=1)
+    dia: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    pk: int = Field(ge=1)
+
+    def to_wire(self) -> dict[str, Any]:
+        return {"t": "prey.escolher", "cartela": self.cartela, "dia": self.dia, "pk": self.pk}
+
+
+class RaidInfo(ActionSpec):
+    name: ClassVar[str] = "raid.info"
+    description: ClassVar[str] = "Pede o estado da raid Gigantamax da semana"
+    result_model: ClassVar[type[BaseModel]] = Ack
+    min_interval_s: ClassVar[float] = 60.0
+
+    def to_wire(self) -> dict[str, Any]:
+        return {"t": "raid.info"}
+
+
+class RaidJoin(ActionSpec):
+    name: ClassVar[str] = "raid.inscrever"
+    description: ClassVar[str] = "Inscreve na raid da semana (gasta 1 Bronze Boss Token)"
+    result_model: ClassVar[type[BaseModel]] = Ack
+    min_interval_s: ClassVar[float] = 300.0
+
+    def to_wire(self) -> dict[str, Any]:
+        return {"t": "raid.inscrever"}
+
+
+class Sacrifice(ActionSpec):
+    name: ClassVar[str] = "sacrificio.sacrificar"
+    description: ClassVar[str] = "Sacrifica pokémon (nota 3,5 ou mais) por pontos de boost de XP"
+    result_model: ClassVar[type[BaseModel]] = Ack
+    min_interval_s: ClassVar[float] = 30.0
+
+    pokemon_ids: list[int] = Field(min_length=1, max_length=50)
+
+    def to_wire(self) -> dict[str, Any]:
+        return {"t": "sacrificio.sacrificar", "pokemonIds": list(self.pokemon_ids)}
+
+
+class SacrificeBone(ActionSpec):
+    name: ClassVar[str] = "sacrificio.osso"
+    description: ClassVar[str] = "Oferece Ossos de Sacrifício (10 pontos cada)"
+    result_model: ClassVar[type[BaseModel]] = Ack
+    min_interval_s: ClassVar[float] = 30.0
+
+    qtd: int = Field(ge=1)
+
+    def to_wire(self) -> dict[str, Any]:
+        return {"t": "sacrificio.osso", "qtd": self.qtd}
+
+
+class SacrificeRedeem(ActionSpec):
+    name: ClassVar[str] = "sacrificio.resgatar"
+    description: ClassVar[str] = (
+        "Troca a barra do Sacrifício pelo boost de XP do nível (zera a barra)"
+    )
+    result_model: ClassVar[type[BaseModel]] = Ack
+    min_interval_s: ClassVar[float] = 300.0
+
+    def to_wire(self) -> dict[str, Any]:
+        return {"t": "sacrificio.resgatar"}
