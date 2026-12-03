@@ -50,3 +50,14 @@ O painel só desenha (`BonusTags` em `PlanCard.tsx`).
 - Boosts da Loja que não são de XP nem de loot (captura, spawn...) aparecem como "não contado".
 - O perfil passa a guardar `loja.boosts`, `loja.medianaServidor` e `loja.alvoAtrasados` em `extra`, para
   conferência; o card lê só o `gems.plan`.
+
+## Card "Outland" (estimativa, 03/12)
+
+O card "Outland" da conta lê o `outland.potential`, não o `gems.plan`. Desde 03/12 ele também traz `bonuses`,
+com as mesmas etiquetas do plano da Outland, ajustadas ao que a estimativa conta: ela projeta um dia comum com o
+ativo no 150, então só o tier entra ("contado"). Dia sazonal, Shield do Novato e boosts da Loja aparecem como
+"não muda", porque valem só no momento.
+
+Antes, só a conta que lê o Mercado (o `market_prices` roda em uma conta por vez) refazia essa estimativa; nas
+outras ela parou em 26/11. Agora as outras contas refazem a própria estimativa a cada `interval_min`, sem pedir
+nada ao Mercado.

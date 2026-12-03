@@ -29,3 +29,11 @@ jogo: 44%, 30%, 20%, 5% e 1%. A bola não muda a faixa.
 Na troca de hunt (card "Fazendo agora"), cada hunt tem uma estrela. As favoritas aparecem em cima como botões: um
 toque manda `hunt.select` pelo prazo escolhido ("Hunt manual"). Ficam na tabela `hunt_favorites` (conta, slug), que
 o painel grava e apaga direto com o RLS do dono, como `protected_pokemon`. Cresce com as marcas: alguns KB.
+
+## Tempo de resposta (03/12)
+
+Na hunt nível 500, o simulado levava 52 s, e uma vez passou do limite. Quase todo o tempo ia para os pokémon
+fracos: cada luta deles tem milhares de batidas, e cada um era simulado 80 vezes. Agora cada pokémon faz uma luta
+de teste. Se ela passa de 60 s (`SLOW_FIGHT_S`), ele é medido com 5 lutas em vez de 40, porque não serve para
+capturar ali de qualquer jeito. Com a coleção da luizfsjunior na Wurmple 500, o cálculo caiu de 36 s para 3 s, com
+a mesma ordem no ranking.

@@ -24,6 +24,9 @@ from .combat import (
 )
 from .predict import fighter_from_profile
 
+SLOW_FIGHT_S = 60.0  # luta mais longa que isso: o pokémon é medido com poucas lutas
+SLOW_SAMPLES = 5
+
 
 @dataclass(frozen=True)
 class CaptorResult:
@@ -112,8 +115,13 @@ def rank_captors(
         if f is None:
             continue
         seen.add(key)
-        secs = fight_seconds(f, wild, hunt_level, rules, n=n)
-        sim = simulate_hunt(f, wild, hunt_level, rules, n_kills=n)
+        # quem leva mais de SLOW_FIGHT_S para derrubar um selvagem não serve para capturar: poucas
+        # lutas bastam para medir, e cada uma dessas tem milhares de batidas (era o que fazia o
+        # simulado levar quase 1 min na hunt nível 500)
+        probe = fight_seconds(f, wild, hunt_level, rules, n=1)
+        k = n if probe <= SLOW_FIGHT_S else min(n, SLOW_SAMPLES)
+        secs = probe if k == 1 else fight_seconds(f, wild, hunt_level, rules, n=k)
+        sim = simulate_hunt(f, wild, hunt_level, rules, n_kills=k)
         move, mtype, eff = _best_move(f, wild, rules)
         out.append(
             CaptorResult(
