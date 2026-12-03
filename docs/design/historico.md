@@ -39,5 +39,5 @@ invoker`: as tabelas filtram por `account_id`, uma coluna de verdade, então o R
 
 ## Fora deste PR
 
-- `kill_minute` continua com 14 dias de retenção. Como o histórico agora vem só dos agregados, dá para baixar
-  para 8 dias (o Mercado e a liquidez olham 7) e economizar uns 25 MB. Ficou para depois, como combinado.
+- Retenção de `kill_minute`: aqui ficou em 14 dias; em 03/12 passou para 7 dias mais totais diários em `kill_day`
+  (retencao-eventos.md).

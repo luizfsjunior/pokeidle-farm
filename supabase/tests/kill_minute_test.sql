@@ -125,7 +125,7 @@ begin
    where account_id = b and hour = '2001-11-12 10:00Z' and hunt_slug = 'rochaz' and metric = 'kills';
   assert v = 4, format('refresh incremental: kills %s ≠ 4', v);
 
-  -- retenção: kill_minute de mais de 14 dias sai
+  -- retenção: kill_minute de mais de 7 dias sai (2001 é velho demais até para kill_day)
   perform public.prune_events();
   assert not exists (select 1 from public.kill_minute where account_id = b), 'kill_minute de 2001 deveria sair';
 

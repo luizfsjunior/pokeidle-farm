@@ -20,8 +20,8 @@ export type AccountHunts = {
   totals: { minutes: number; kills: number; xp: number; gems: number; goldNet: number; captures: number; shinies: number };
 };
 
-/** kill_minute (de onde sai o melhor ativo) vive 14 dias: períodos maiores leem só esse pedaço. */
-export const ACTIVES_MAX_DAYS = 14;
+/** O melhor ativo sai de kill_minute (7 dias) + kill_day (totais diários, 90 dias): cobre todos os períodos. */
+export const ACTIVES_MAX_DAYS = 90;
 const ACTIVES_MIN_MINUTES = 15; // menos que isso é ruído (uma troca rápida, uma onda só)
 
 type ActiveSql = { account_id: string; hunt_slug: string; active_species_id: number; minutes: number; kills: number;
