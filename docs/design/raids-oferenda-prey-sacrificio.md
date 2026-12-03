@@ -88,10 +88,13 @@ raw, e todo `t` novo vira `unknown` com o raw.
 
 Ordem pelo ganho para o nível 300 e pelo risco (o que não tira nada da conta vem primeiro).
 
-1. **Prey diário** (plugin `prey`, ligado por padrão): logo depois da virada do dia, faz a roletada inteira de
-   graça na cartela 1 e escolhe, da lista de 9, a espécie que mais aparece na hunt em que a conta está (pelos
-   abates de `kill_minute` dos últimos dias; empate, a de maior nível). Nunca gasta ouro em nova roletada e
-   nunca desbloqueia a 2ª cartela. Se a conta trocar de hunt durante o dia, o bônus fica na espécie escolhida.
+1. **Prey diário** (plugin `prey`): logo depois da virada do dia, faz a roletada inteira de graça na cartela 1.
+   Cada hunt tem uma espécie só (são ~1.000 hunts), então a chance de a hunt atual estar entre as 9 é de ~1%.
+   Escolher "a espécie da hunt atual" quase nunca acerta. Para o Prey valer, o worker precisa **ir caçar a
+   espécie escolhida**: entre as 9, a que tem hunt liberada para a conta com o melhor XP por hora já com o
+   bônus (o simulador de combate já faz essa conta por hunt), e o foco XP passa o dia nela. Isso mexe na
+   escolha de hunt do `restock`, então fica para depois da decisão 1. Nunca gasta ouro em nova roletada e nunca
+   desbloqueia a 2ª cartela.
 2. **Raid semanal** (plugin `raid`): na terça depois das 12:00, se tiver token, inscreve e monta a equipe com os
    5 de maior poder (a mesma conta do simulador de combate). Disputa o token com o plugin `boss`: a proposta é a
    raid ter prioridade, guardando 1 token a partir de terça até a inscrição.
@@ -108,7 +111,8 @@ mandar. O primeiro envio real de cada mensagem confirma o formato da resposta pe
 
 ## Decisões para o Luiz
 
-1. Prey: ligar nas 4 contas, só a roletada grátis? (proposta: sim)
+1. Prey: pode o worker passar o dia caçando a espécie do Prey quando ela render mais XP por hora que a hunt de
+   hoje? (proposta: sim, só no foco XP e só com a roletada grátis)
 2. Raid × bosses: a raid fica com o token da semana? (proposta: sim, +20% de XP por 12 h vale mais que um boss)
 3. Sacrifício × venda de pokémon: quem fica com os de nota ≥ 3,5? E resgatar em qual nível? (proposta: o
    sacrifício fica com os de nota 3,5 a 4,4 que não venderam em 3 dias, e resgata ao chegar no nível 4)
