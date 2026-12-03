@@ -88,16 +88,21 @@ export function HuntPicker({ accountId, hunts, current, hold, trainerLevel, enab
       )}
       {favorites.length > 0 && (
         <div className="stack" style={{ gap: ".3rem" }}>
-          <span className="small muted">Favoritas: um toque vai para ela, pelo prazo escolhido abaixo</span>
+          <span className="small muted">Favoritas: toque no nome para ir, pelo prazo escolhido abaixo; na ★ para tirar das favoritas</span>
           <div className="chips">
             {favorites.map((h) => {
               const locked = trainerLevel != null && h.level > trainerLevel;
+              const label = h.name ?? h.slug;
               return (
-                <button key={h.slug} type="button" className="chip fav-chip" disabled={busy || !enabled || locked || h.slug === current}
-                  title={locked ? `Pede nível ${num(h.level)}` : h.slug === current ? "A conta já está nela" : `Ir para ${h.name ?? h.slug}`}
-                  onClick={() => void send(accountId, "hunt.select", { slug: h.slug, hours })}>
-                  ★ <strong>{h.name ?? h.slug}</strong> <span className="muted num">nv {num(h.level)}</span>
-                </button>
+                <span key={h.slug} className="chip fav-chip">
+                  <button type="button" className="fav-off" aria-label={`Tirar ${label} das favoritas`} title="Tirar das favoritas"
+                    onClick={() => void toggle(h.slug)}>★</button>
+                  <button type="button" className="fav-go" disabled={busy || !enabled || locked || h.slug === current}
+                    title={locked ? `Pede nível ${num(h.level)}` : h.slug === current ? "A conta já está nela" : `Ir para ${label}`}
+                    onClick={() => void send(accountId, "hunt.select", { slug: h.slug, hours })}>
+                    <strong>{label}</strong> <span className="muted num">nv {num(h.level)}</span>
+                  </button>
+                </span>
               );
             })}
           </div>

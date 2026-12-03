@@ -143,3 +143,22 @@ async def test_compute_outland_uses_real_sale_medians():
     assert pot["prices"]["Shiny Stone Fragment"]["gems"] == 89.0
     assert pot["prices"]["Bicycle Fragment"]["gems"] is None
     assert pot["active_species_id"] == 2 and pot["top_tier_mult"] == 1.0
+    # etiquetas (epicoE): o tier entra; o dia sazonal e os boosts do momento não entram na estimativa
+    tags = {t["id"]: t for t in pot["bonuses"]}
+    assert tags["tier"]["status"] == "counted"
+    assert all(t["status"] != "counted" for k, t in tags.items() if k != "tier")
+
+
+def test_potential_tags_drop_what_is_temporary():
+    from pokeidle_farm.plugins.market_prices import potential_tags
+
+    tags = potential_tags(
+        [
+            {"id": "season", "status": "counted", "note": "x"},
+            {"id": "shield", "status": "counted", "note": "x"},
+            {"id": "boost:loot", "status": "counted", "note": "x"},
+            {"id": "boost:captura", "status": "missing", "note": "o plano ainda não usa"},
+            {"id": "tier", "status": "counted", "note": "x"},
+        ]
+    )
+    assert [t["status"] for t in tags] == ["na", "na", "na", "missing", "counted"]

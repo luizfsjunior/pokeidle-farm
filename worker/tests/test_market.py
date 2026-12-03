@@ -189,6 +189,28 @@ async def test_only_one_account_per_worker_requests():
     await c.plugin.stop()
 
 
+async def test_other_accounts_still_refresh_their_outland_estimate(monkeypatch):
+    calls: list[Any] = []
+
+    async def fake(ctx, _now, **_kw):
+        calls.append(ctx.account_id)
+        return {"options": []}
+
+    monkeypatch.setattr("pokeidle_farm.plugins.market_prices.compute_outland", fake)
+    a, b = Rig(), Rig()
+    await a.plugin.start(a.ctx)
+    await b.plugin.start(b.ctx)
+    await b.tick()
+    assert b.sent == [] and b.sleeps == [120.0]  # não lê o Mercado; espera o catálogo
+    b.release.set()
+    await b.tick()
+    assert calls == [b.ctx.account_id]
+    assert ("outland.potential", {"options": []}) in [(t, d) for t, d in b.recorded]
+    assert b.sleeps[-1] == 3600  # e refaz a cada interval_min
+    await a.plugin.stop()
+    await b.plugin.stop()
+
+
 async def test_prices_are_saved():
     r = Rig()
     await r.plugin.start(r.ctx)

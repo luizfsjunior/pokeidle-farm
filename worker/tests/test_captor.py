@@ -52,3 +52,21 @@ def test_limit_keeps_team_first():
     mons = [_mon(i, 7, 10 + i) for i in range(1, 6)] + [_mon(99, 1, 5, slot=0)]
     out = rank_captors(mons, 4, 20, RAW2, WELCOME_RULES, Rules(table=TABLE), limit=2, n=10)
     assert {r.pokemon_id for r in out} == {99, 5}  # a equipe e o de nível mais alto
+
+
+def test_slow_fighter_is_measured_with_few_fights(monkeypatch):
+    """Quem demora mais que SLOW_FIGHT_S por selvagem entra com poucas lutas (era o que deixava o
+    simulado da hunt nível 500 em quase 1 min)."""
+    import pokeidle_farm.model.captor as captor
+
+    calls: list[int] = []
+    real = captor.simulate_hunt
+
+    def spy(*a, **kw):
+        calls.append(kw["n_kills"])
+        return real(*a, **kw)
+
+    monkeypatch.setattr(captor, "simulate_hunt", spy)
+    monkeypatch.setattr(captor, "SLOW_FIGHT_S", 0.0)  # todo mundo é "lento"
+    out = rank_captors([_mon(1, 7, 30)], 4, 20, RAW2, WELCOME_RULES, Rules(table=TABLE), n=40)
+    assert calls == [captor.SLOW_SAMPLES] and out[0].fight_s > 0

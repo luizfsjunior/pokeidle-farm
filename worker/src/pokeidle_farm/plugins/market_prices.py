@@ -26,6 +26,7 @@ from ..actions import (
     MarketItemRequest,
     MarketListPokemon,
 )
+from ..bonus_tags import Tag, bonus_tags
 from ..events import Event
 from ..outland_model import (
     DROPS,
@@ -36,6 +37,8 @@ from ..outland_model import (
     tier_mult_at,
 )
 from .base import Plugin, PluginContext
+
+POTENTIAL_FIRST_S = 120.0  # contas que não leem o Mercado: a primeira estimativa da Outland
 
 
 class MarketPricesConfig(BaseModel):
@@ -71,7 +74,10 @@ class MarketPricesPlugin(Plugin):
         self._last_survey: datetime | None = None
         cls = type(self)
         if cls._owner not in (None, ctx.account_id):
+            # só uma conta lê o Mercado; as outras só refazem a própria estimativa da Outland (que
+            # depende do ativo e do nível de cada uma; antes ela parava de sair fora da dona)
             self.active = False
+            self._task = asyncio.get_running_loop().create_task(self._potential_loop())
             return
         cls._owner = ctx.account_id
         self.active = True
@@ -93,6 +99,12 @@ class MarketPricesPlugin(Plugin):
     async def _loop(self) -> None:
         while True:
             await self.sleep(await self._request())
+
+    async def _potential_loop(self) -> None:
+        await self.sleep(POTENTIAL_FIRST_S)  # o catálogo e a Pokédex chegarem
+        while True:
+            await self._potential()
+            await self.sleep(self.cfg.interval_min * 60)
 
     async def _request(self) -> float:
         """Manda o pedido; devolve quantos segundos esperar até o próximo."""
@@ -228,6 +240,19 @@ async def compute_outland(
         lambda: outland_options(hunts, prof, raw, cat.rules, prices, top_level=trainer)
     )
     top, top_label = tier_mult_at(cat.rules, max(GOAL_LEVEL, trainer or 0))
+    st = ctx.state
+    bonuses = potential_tags(
+        bonus_tags(
+            objective="outland",
+            xp_bonus=st.xp_bonus,
+            shop=st.shop,
+            rules=cat.rules,
+            season=st.season_type(),
+            shield=st.novice_shield(),
+            now=st.server_now(now),
+            tier_mult=top,
+        )
+    )
     return {
         "trainer_level": ctx.state.level,
         "goal_level": GOAL_LEVEL,
@@ -241,7 +266,24 @@ async def compute_outland(
         },
         "hunts": len(hunts),
         "options": [outland_dict(o) for o in options[:preview]],
+        "bonuses": bonuses,
     }
+
+
+def potential_tags(tags: list[Tag]) -> list[Tag]:
+    """As etiquetas do plano da Outland ajustadas para a estimativa: ela projeta um dia comum, só
+    com o tier (docs/design/etiquetas-de-bonus.md), então o que é do momento não entra nela."""
+    out: list[Tag] = []
+    for tag in tags:
+        t = dict(tag)
+        if t["id"] in ("season", "shield"):
+            t["status"], t["note"] = "na", "a estimativa vale para um dia comum, sem dia sazonal"
+        elif str(t["id"]).startswith("boost:") and t["status"] == "counted":
+            t["status"], t["note"] = "na", "boost temporário: a estimativa não conta"
+        elif t["id"] == "tier":
+            t["note"] = 'nos cinco drops raros, na coluna "No seu tier"'
+        out.append(t)
+    return out
 
 
 def ask_row(taken_at: datetime, raw: dict[str, Any], own_nick: str) -> dict[str, Any] | None:

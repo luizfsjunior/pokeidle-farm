@@ -1,7 +1,7 @@
 import { Bar, Hint } from "@/components/Page";
 import { ago, dateTime, hours1, num } from "@/lib/format";
 import { usd, USD_PER_ORB } from "@/lib/money";
-import type { ProgressPlanData } from "./PlanCard";
+import { BonusTags, type BonusTag, type ProgressPlanData } from "./PlanCard";
 
 export type OutlandOption = {
   slug: string; name: string | null; level: number; kills_per_hour: number;
@@ -19,6 +19,8 @@ export type OutlandPotentialData = {
   prices: Record<string, { gems: number | null; chance: number; tier_scaled: boolean }>;
   hunts: number;
   options: OutlandOption[];
+  /** O que entra na estimativa (só o tier; o resto vale para um dia comum). Estimativa antes de 03/12 vem sem. */
+  bonuses?: BonusTag[];
 };
 
 // as gemas do evento já vêm sem a comissão (worker/src/pokeidle_farm/outland_model.py)
@@ -72,6 +74,8 @@ export function OutlandCard({ data, progress = null }: { data: OutlandPotentialD
           " Ainda sem previsão de abates para a Outland."
         )}
       </p>
+
+      <BonusTags tags={data.bonuses} />
 
       {data.options.length > 0 && (
         <div className="table-scroll">
