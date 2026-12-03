@@ -428,6 +428,17 @@ class Translator:
                     species_id=pk.get("speciesId"),
                 )
                 return [self._ev("global.shiny_captured", data, raw)]
+            if msg.t == "raid":
+                # resposta do raid.info / raid.inscrever (app.js aoReceberRaid): edicao, eu, acao, recusa
+                eu = raw.get("eu") if isinstance(raw.get("eu"), dict) else {}
+                ed = raw.get("edicao") if isinstance(raw.get("edicao"), dict) else {}
+                data = {
+                    "edition": ed.get("id"),
+                    "joined": bool(eu.get("inscrito")),
+                    "action": raw.get("acao"),
+                    "refusal": raw.get("recusa"),
+                }
+                return [self._ev("raid.info", data, raw)]
             return [self._ev("unknown", {"t": msg.t}, raw)]
         # SessionRenewed e GameError são tratados pela sessão (efeitos colaterais).
         return []

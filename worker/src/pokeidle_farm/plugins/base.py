@@ -76,6 +76,9 @@ class AccountStateView:
     # "bola em tudo" (restock no foco capture): o ball_thrower joga a worth_ball em todo corpo, porque o
     # shiny é sorteado no arremesso (wiki do jogo) e só sai jogando bola; publicado pelo restock
     catch_all: bool = False
+    # foco XP: espécie -> XP/h da melhor hunt alcançável dela (sem o Prey), publicado pelo gems a cada
+    # plano; o plugin prey escolhe a espécie do dia por aqui (raids-oferenda-prey-sacrificio.md)
+    xp_by_species: dict[int, float] | None = None
     # (pokémon, hunt) -> até quando é perigoso (tempestade de revive vista pela vigia, 2.4)
     danger: dict[tuple[Any, str], datetime] = field(default_factory=dict)
 

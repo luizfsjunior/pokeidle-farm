@@ -7,7 +7,8 @@ traz as mensagens que o cliente manda e os tratadores das respostas, e as regras
 o próprio worker confirma no primeiro envio: todo `batalha` com um `k` novo já vira o evento `battle.<k>` com o
 raw, e todo `t` novo vira `unknown` com o raw.
 
-**Status:** proposta. Nada foi implementado; as decisões no fim são do Luiz.
+**Status:** decidido em 03/12 e implementado (plugins `prey`, `raid` e `sacrifice`); oferenda e sacrifício de
+shiny ficam de fora. Decisões e números na seção "O que foi decidido" no fim.
 
 ## O que o jogo faz (lido do código público)
 
@@ -119,3 +120,36 @@ mandar. O primeiro envio real de cada mensagem confirma o formato da resposta pe
 4. Oferenda × venda ao NPC: oferecer os piores em vez de vender? (proposta: comparar no painel antes, pelo preço
    das pedras no Mercado, e só então ligar)
 5. Sacrifício de shiny: fica manual? (proposta: sim)
+
+## O que foi decidido (03/12/2026)
+
+Respostas do Luiz: 1) pode ligar o Prey; 2) e 3) "vê o que compensa com o que temos, cuidado com shiny";
+4) sacrifício de shiny fica manual. A conta com os dados de 03/12:
+
+- **Raid × bosses:** o plugin `boss` não está ligado em nenhuma das 4 contas, então o token não tem outro uso
+  hoje. Só uma conta tem token (1). A raid fica com ele: +até 20% de XP por 12 h, sem perder nada. Se o
+  `boss` for ligado um dia, os dois disputam o mesmo token, e isso volta a ser decisão.
+- **Sacrifício × venda:** de 2.253 pokémon nas 4 contas, **só 1** tem nota 3,5 ou mais fora da equipe (nota
+  4,41). Quase tudo que a captura traz fica abaixo de 3,0. E o Mercado só aceita nível 50 e nota 3,5, então
+  a venda só pega os de nível alto. Divisão sem conflito: nível 50 ou mais fica com o `pokemon_seller`;
+  abaixo disso, nota 3,5 ou mais vai para o sacrifício (antes ia por ouro no "Vender o Depot"). Resgate no
+  nível 3 (250 pontos = 60 h de boost): os níveis altos rendem mais horas por ponto (0,16 h/ponto no 1,
+  0,24 no 3, 0,34 no 5), mas com tão pouca entrada o nível 5 levaria meses. Os Ossos de Sacrifício (item
+  70018, 10 pontos) entram também.
+- **Prey:** liga com a roletada grátis. A escolha usa o plano do foco XP (`gems`, objetivo `xp`, o das 4
+  contas): a espécie cuja melhor hunt alcançável rende mais XP/h. O `gems` aplica o bônus estimado
+  (`weekly_model.prey_kph_mult`: dano conta a metade, cada selvagem extra 5%; defesa e captura, nada) e troca
+  de hunt se passar a atual pela histerese (15%).
+- **Shiny:** nunca entra no sacrifício (é protegido firme). O sacrifício de shiny não tem plugin.
+
+### Plugins
+
+| Plugin | Faz | Config (padrão) |
+| --- | --- | --- |
+| `prey` | roletada grátis da cartela 1 e a escolha da espécie | `dry_run` (true), `check_s` 60, `confirm_s` 60, `retry_min` 30 |
+| `raid` | `raid.info` uma vez por edição e `raid.inscrever` com token | `dry_run` (true), `check_s` 600, `retry_min` 60 |
+| `sacrifice` | sacrifica, oferece ossos e resgata | `dry_run` (true), `interval_min` 30, `redeem_level` 3, `use_bones` true, `retry_h` 6 |
+
+Eventos: `prey.would/sent/done/failed/no_pick`, `raid.would/joined/refused/skipped/failed`,
+`sacrifice.would/sent/failed`, `raid.info` (a resposta `t: "raid"`) e `battle.preyRoletou` etc. O `gems.plan`
+ganhou `prey` (espécie, bônus, estrelas e o multiplicador usado).

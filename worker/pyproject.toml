@@ -46,6 +46,9 @@ notifier = "pokeidle_farm.plugins.notifier:NotifierPlugin"
 protect = "pokeidle_farm.plugins.protect:ProtectPlugin"
 boss = "pokeidle_farm.plugins.boss:BossPlugin"
 pokemon_seller = "pokeidle_farm.plugins.pokemon_seller:PokemonSellerPlugin"
+prey = "pokeidle_farm.plugins.prey:PreyPlugin"
+raid = "pokeidle_farm.plugins.raid:RaidPlugin"
+sacrifice = "pokeidle_farm.plugins.sacrifice:SacrificePlugin"
 
 [build-system]
 requires = ["hatchling"]

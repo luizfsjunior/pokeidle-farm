@@ -34,6 +34,18 @@ export const PLUGIN_INFO: Record<string, PluginInfo> = {
     label: "Venda de pokémon",
     hint: "Anuncia pelo preço justo os pokémon que valem (nunca protegidos, nunca abaixo do rápido). Começa em ensaio (dry_run): só registra, na página Economia.",
   },
+  prey: {
+    label: "Prey do dia",
+    hint: "Faz a roletada grátis do Prey e escolhe a espécie cuja hunt rende mais XP/h; o foco XP vai para lá se compensar. Nunca gasta ouro nem diamantes. Começa em ensaio (dry_run).",
+  },
+  raid: {
+    label: "Raid semanal",
+    hint: "Inscreve na raid Gigantamax da semana (1 Bronze Boss Token) para ganhar até +20% de XP e +5% de farm por 12 h. Começa em ensaio (dry_run).",
+  },
+  sacrifice: {
+    label: "Sacrifício",
+    hint: "Sacrifica os de nota 3,5 ou mais abaixo do nível do Mercado (nunca protegidos nem shiny), usa os Ossos e resgata o boost de XP no nível 3. Começa em ensaio (dry_run).",
+  },
   // card próprio (NotifierEditor): um interruptor por tipo de aviso e o aviso de teste
   notifier: { label: "Avisos no Discord", hint: "Shiny, captura rara, drop raro, queda, rank e nível.", alwaysOn: true, activeKey: true },
 };
