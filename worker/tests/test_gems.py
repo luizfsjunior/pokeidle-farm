@@ -285,6 +285,13 @@ async def test_hysteresis_keeps_a_close_hunt():
     assert h.selects() == []
 
 
+async def test_default_follows_the_plan_even_when_close():
+    # 04/12: com 15% de folga a main ficava numa hunt 3% pior; agora vai para a primeira do plano
+    h = await Harness(dry_run=False, hunt_slug="tauros").start()
+    assert h.events("gems.plan")[0]["target"]["slug"] == "butterfree"
+    assert h.selects() == ["butterfree"]
+
+
 async def test_rank_acting_blocks_gems():
     h = await Harness(dry_run=False, rank_acting=True).start()
     plan = h.events("gems.plan")[0]

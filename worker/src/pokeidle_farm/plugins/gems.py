@@ -4,7 +4,7 @@ Ver docs/design/foco-gemas-e-ritmo.md. Resumo:
 - a cada `interval_min`, na subida, ao subir de nível e quando chegam preços novos, ordena as
   hunts alcançáveis por gemas/h (`gems_model.rank_options`) com o ritmo de cada hunt
   (`PaceBook`: medido, ou a mediana do mesmo nível, ou o padrão) e o teto de liquidez;
-- troca de hunt só se a melhor render `hysteresis` a mais que a atual (`HuntSwitcher`);
+- vai para a primeira hunt do plano; `hysteresis` (padrão 0) é a folga para ficar na atual (`HuntSwitcher`);
 - grava `gems.plan` a cada decisão; com `dry_run` (padrão) grava `gems.would` em vez de trocar;
 - as bolas ficam com o `restock` em `gold_xp_drop` (o `focus.set` "gems" cuida disso);
 - com várias contas no worker, cada uma desconta da liquidez o que as outras já tiram.
@@ -72,7 +72,9 @@ class GemsConfig(BaseModel):
     stone_lead_levels: int = Field(2, ge=0, le=20)
     interval_min: float = Field(15.0, ge=1)
     max_market_share: float = Field(0.10, gt=0, le=1)
-    hysteresis: float = Field(0.15, ge=0)
+    # folga para ficar na hunt atual: 0 = segue sempre a primeira do plano (só fica num empate).
+    # Era 0,15 até 04/12; 3% a menos em 24 h de farm pesa mais que os ~10 s de uma troca.
+    hysteresis: float = Field(0.0, ge=0)
     min_active_minutes: float = Field(5.0, ge=0)
     history_days: int = Field(14, ge=1)
     default_kills_per_hour: float = Field(300.0, gt=0)
