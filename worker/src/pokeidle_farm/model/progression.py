@@ -17,7 +17,7 @@ from datetime import datetime, timedelta
 from typing import Any
 
 from ..catalog import best_potion, potion_useful_hp
-from ..gems_model import STONE_BY_TYPE, STONE_CHANCE_BY_POSITION, raw_stone_chance
+from ..gems_model import STONE_CHANCE_BY_POSITION, evolve_stone, raw_stone_chance
 from ..xp_model import base_xp, total_xp
 from .combat import Fighter, Rules, SpeciesData, combat_hp, simulate_hunt
 from .predict import fighter_from_profile
@@ -189,7 +189,8 @@ def plan_to(
         evo_lv = int(sp.get("evolveLevel") or 0)
         seeking: str | None = None
         if evolve and to and to != sid and to in raw_species and evo_lv:
-            stone = STONE_BY_TYPE.get(str(sp.get("type1") or "").upper())
+            shiny = bool(profile.get("shiny"))
+            stone = evolve_stone(sp.get("type1"), shiny)
             if stone and stones.get(stone, 0) > 0 and p_level >= evo_lv:
                 stones[stone] -= 1
                 profile["speciesId"] = int(to)
@@ -201,6 +202,7 @@ def plan_to(
                 continue
             if (
                 stone
+                and not shiny  # a Shiny Stone não cai em hunt
                 and stones.get(stone, 0) <= 0
                 and account.farm_stones
                 and p_level >= evo_lv - max(0, account.stone_lead)

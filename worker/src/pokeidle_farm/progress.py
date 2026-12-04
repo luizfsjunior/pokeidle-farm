@@ -18,7 +18,7 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 
 from .actions import ActionBlocked, PokemonEvolve
-from .gems_model import STONE_BY_TYPE
+from .gems_model import evolve_stone
 from .model.progression import Account, Bonus, HuntRef, plan_to
 from .plugins.base import PluginContext
 
@@ -127,7 +127,9 @@ class Progress:
             return None
         if level < evo_lv - max(0, lead_levels):
             return None
-        stone = STONE_BY_TYPE.get(str(raw.get("type1") or "").upper())
+        if prof.get("shiny"):
+            return None  # a Shiny Stone não cai em hunt: não adianta ir buscar
+        stone = evolve_stone(raw.get("type1"))
         if not stone or (await self.stones()).get(stone, 0) > 0:
             return None
         return stone, evo_lv
@@ -145,7 +147,7 @@ class Progress:
             return
         if level < evo_lv:
             return
-        stone = STONE_BY_TYPE.get(str(raw.get("type1") or "").upper())
+        stone = evolve_stone(raw.get("type1"), bool(prof.get("shiny")))
         if not stone or (await self.stones()).get(stone, 0) < 1:
             return
         now = self.now()

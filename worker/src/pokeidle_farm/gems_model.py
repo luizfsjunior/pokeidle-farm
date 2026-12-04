@@ -43,6 +43,16 @@ STONE_BY_TYPE: dict[str, str] = {
     "FAIRY": "Heart Stone",
 }
 
+
+def evolve_stone(type1: object, shiny: bool = False) -> str | None:
+    """Pedra que evolui um pokémon do tipo `type1`. Shiny pede a Shiny Stone do tipo
+    ("Ground Shiny Stone"), que não cai em hunt; o normal pede a pedra de `STONE_BY_TYPE`."""
+    t = str(type1 or "").upper()
+    if t not in STONE_BY_TYPE:
+        return None
+    return f"{t.title()} Shiny Stone" if shiny else STONE_BY_TYPE[t]
+
+
 HOURS_PER_WEEK = 168
 
 
