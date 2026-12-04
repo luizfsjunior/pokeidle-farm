@@ -17,7 +17,7 @@ XP/h(hunt) = abates/h projetados × XP por abate
   ligado).
 - **XP por abate**: a medida na própria hunt (com 30 abates ou mais; já vem com os bônus de VIP, evento etc.); senão a
   fórmula do jogo, ⌊0,6 × nível²⌋ + 8, vezes o bônus medido da conta (XP real ÷ XP da fórmula nas hunts medidas).
-- Troca de hunt só se a melhor render mais que `1 + hysteresis` (15%) da atual, com o mesmo `HuntSwitcher` do foco gemas
+- Troca de hunt só se a melhor render mais que `1 + hysteresis` (padrão 0 desde 04/12: segue sempre a primeira do plano e só fica na atual num empate; era 15%) da atual, com o mesmo `HuntSwitcher` do foco gemas
   (trava de combate, timer, confirmação).
 
 ## Onde fica

@@ -35,7 +35,7 @@ teto: de cada pedra conta no máximo max_market_share (10%) do que o Mercado ven
 **Plugin `gems`** (config `GemsConfig`, `dry_run` padrão `true`):
 - replaneja na subida, a cada `interval_min` (15), ao subir de nível e quando chegam preços novos; grava `gems.plan`
   com o alvo e as 5 melhores hunts;
-- troca de hunt só se a melhor render mais que `1 + hysteresis` (15%) da atual;
+- troca de hunt só se a melhor render mais que `1 + hysteresis` (padrão 0 desde 04/12: segue sempre a primeira do plano e só fica na atual num empate; era 15%) da atual;
 - troca com o `HuntSwitcher` (as mesmas regras do rank: trava de combate e `trocaLivreEm` pelo relógio do servidor,
   timer para o fim da trava, confirmação pelo `hunt.changed`, nova tentativa em 60 s, no máximo 6 trocas por hora);
   falha vira `gems.failed`;

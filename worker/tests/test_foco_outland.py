@@ -114,12 +114,18 @@ async def test_outland_focus_uses_the_account_tier():
     assert plan["outland_tier"] == 2 and plan["tier_mult"] == 1.1
 
 
-async def test_outland_focus_keeps_a_close_hunt():
-    """A out_butterfree faz 1.000/h e a melhor 1.100/h: 10% não passa a histerese de 15%."""
-    h = await harness(level=200, hunt_slug="out_butterfree", use_model=False).start()
+async def test_outland_focus_keeps_a_close_hunt_only_with_slack():
+    """A out_butterfree faz 1.000/h e a melhor 1.100/h: com 15% de folga fica, com 0% troca."""
+    h = await harness(
+        level=200, hunt_slug="out_butterfree", use_model=False, hysteresis=0.15
+    ).start()
     plan = h.events("gems.plan")[-1]
     assert plan["target"]["slug"] == "out_butterfree"
     assert h.selects() == []
+    h = await harness(level=200, hunt_slug="out_butterfree", use_model=False).start()
+    plan = h.events("gems.plan")[-1]
+    assert plan["target"]["slug"] == plan["options"][0]["slug"] != "out_butterfree"
+    assert h.selects() == [plan["target"]["slug"]]
 
 
 async def test_outland_focus_levels_up_like_xp_before_150():
