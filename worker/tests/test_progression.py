@@ -158,7 +158,7 @@ class _Species:
 
 class _Store(MemoryStore):
     async def stone_items(self) -> dict[int, str]:
-        return {76: "Leaf Stone"}
+        return {76: "Leaf Stone", 70023: "Grass Shiny Stone"}
 
 
 def _ctx(level: int, items: dict[str, int], sent: list[dict[str, Any]]) -> PluginContext:
@@ -203,6 +203,30 @@ async def test_does_not_evolve_without_stone_or_level():
     await Progress(_ctx(12, {}, sent), source="gems", now=lambda: NOW).maybe_evolve()
     await Progress(_ctx(11, {"76": 1}, sent), source="gems", now=lambda: NOW).maybe_evolve()
     assert sent == []
+
+
+async def test_shiny_needs_the_shiny_stone_of_its_type():
+    # 04/12: o Phanpy shiny tentava evoluir com Earth Stone a cada 10 min e falhava
+    sent: list[dict[str, Any]] = []
+    ctx = _ctx(12, {"76": 1}, sent)
+    ctx.state.active_pokemon["shiny"] = True
+    p = Progress(ctx, source="gems", now=lambda: NOW)
+    await p.maybe_evolve()
+    assert sent == []  # a Leaf Stone comum não serve
+    assert await p.missing_stone() is None  # e não sai buscando: a Shiny Stone não cai em hunt
+    ctx.state.items = {"70023": 1}
+    await p.maybe_evolve()
+    assert sent == [{"t": "pokemon.evoluir", "pokemonId": 7, "alvoId": 2}]
+
+
+def test_plan_for_a_shiny_waits_for_the_shiny_stone():
+    acc = _account(stones={"Leaf Stone": 1})
+    acc.active["shiny"] = True
+    assert plan_to(20, acc, HUNTS, RAW, RULES, NOW, n_kills=30).evolutions == []
+    acc = _account(stones={"Grass Shiny Stone": 1})
+    acc.active["shiny"] = True
+    plan = plan_to(20, acc, HUNTS, RAW, RULES, NOW, n_kills=30)
+    assert [e["stone"] for e in plan.evolutions] == ["Grass Shiny Stone"]
 
 
 async def test_plan_waits_for_data_without_burning_the_interval():
