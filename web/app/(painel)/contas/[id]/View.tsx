@@ -70,7 +70,11 @@ export function AccountView() {
           )}
           {d && <PlanCard plan={d.gemsPlan} progress={d.progress} huntSlug={profile?.hunt_slug ?? null} hold={d.hold}
             capture={d.capture} />}
-          {d?.outland && <OutlandCard data={d.outland} progress={d.progress} />}
+          {/* no foco Outland o plano acima já diz a hunt (com o ritmo medido); a estimativa do card é para quem
+              ainda não está lá e escolheria outra hunt por um empate de <1%, o que confundia */}
+          {d?.outland && !(d.gemsPlan?.objective === "outland" && !d.gemsPlan.outland_locked) && (
+            <OutlandCard data={d.outland} progress={d.progress} />
+          )}
           {d?.rank && (
             <>
               {d.rank.pluginOn && <AutoRefresh active ms={30_000} queryKey={["account", id]} />}
