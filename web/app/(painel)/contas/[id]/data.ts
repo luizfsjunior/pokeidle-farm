@@ -6,6 +6,7 @@ import { loadAllHunts } from "@/lib/catalog";
 import { loadProfiles, speciesOf } from "@/lib/profile";
 import { rankSummary } from "@/lib/rank";
 import { speciesLooktypes } from "@/lib/sprites";
+import { loadTeamShare } from "@/lib/teamShare";
 import type { Account, Command } from "@/lib/types";
 import type { GemsPlanData, ProgressPlanData } from "./PlanCard";
 import type { OutlandPotentialData } from "./OutlandCard";
@@ -43,7 +44,7 @@ export async function loadAccount(supabase: SupabaseClient, id: string) {
   const gemsOn = plugins.some((p) => p.plugin === "gems" && p.enabled);
   const itemIds = profile ? Object.keys(profile.items).map(Number).filter(Number.isFinite) : [];
 
-  const [rank, gemsPlanRes, progressRes, looktypes, itemsRes] = await Promise.all([
+  const [rank, gemsPlanRes, progressRes, looktypes, itemsRes, teamShare] = await Promise.all([
     // o card do Top Catch sai sempre (F1); sem o plugin rank, sem posição nem fila
     rankSummary(supabase, id, { level: profile?.level ?? null, pluginOn: rankOn, hunts: huntsRes.data }),
     // o "sem_catalogo" da reconexão não tem plano: o card mostra o último de verdade
@@ -54,6 +55,7 @@ export async function loadAccount(supabase: SupabaseClient, id: string) {
     lastEvent(supabase, id, "progress.plan"),
     profile ? speciesLooktypes(supabase, speciesOf(profile.team, profile.top_pokemon, profile.shinies)) : Promise.resolve(new Map<number, number>()),
     itemIds.length ? supabase.from("game_items").select("item_id, name, category, icon").in("item_id", itemIds) : Promise.resolve({ data: [] }),
+    loadTeamShare(supabase, id),
   ]);
   const items = new Map<string, ItemInfo>(
     ((itemsRes.data ?? []) as { item_id: number; name: string; category: string | null; icon: string | null }[])
@@ -64,7 +66,7 @@ export async function loadAccount(supabase: SupabaseClient, id: string) {
     ? { slug: holdCfg.config.slug, until: holdCfg.config.until } : null;
 
   return {
-    account, plugins, profile, looktypes, items, rank, capture, hold,
+    account, plugins, profile, looktypes, items, rank, capture, hold, teamShare,
     alerts: alerts.get(id) ?? [],
     commands: (cmds.data ?? []) as Command[],
     huntOptions: huntsRes.data.map(({ slug, name, level }) => ({ slug, name, level })),
