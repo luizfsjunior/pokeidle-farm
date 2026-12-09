@@ -109,6 +109,9 @@ WELCOME_RULES = (
     "economia",
     "bossesJogaveis",  # bosses lendários: entrada, teamLevel, equipeIdeal, nível mínimo (épico C)
     "tiposBoost",  # boosts da Loja ({chave, mult...}): o Loot Boost nos drops da Outland (épico E)
+    # XP Share (08/12): a fatia da equipe ({pct}) e a do item segurado ({pct, itemId})
+    "xpShareEquipe",
+    "xpShareHeld",
 )
 
 
@@ -584,6 +587,9 @@ GAME_FILES = (
     "shared/prey.mjs",
     "shared/oferenda.mjs",
     "shared/sacrificio-shiny.mjs",
+    # XP Share (08/12): a fatia padrão da equipe e o id do item segurado
+    "shared/xp-share-equipe.mjs",
+    "shared/xp-share-held.mjs",
 )
 
 

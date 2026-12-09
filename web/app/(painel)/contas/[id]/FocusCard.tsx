@@ -34,7 +34,7 @@ const BALLS = [4, 3, 2, 1].map((id) => ({ id, name: BALL_NAMES[String(id)] ?? `B
 export type ModeState = {
   mode: Mode;
   catchAll: boolean;
-  train: { on: boolean; target: number };
+  train: { on: boolean; target: number; share: boolean };
   label: string;
   warn: string | null;
 };
@@ -48,7 +48,11 @@ export function currentMode(plugins: PluginRow[]): ModeState {
   const gems = cfgOf(plugins, "gems");
   const tt = cfgOf(plugins, "team_train");
   const restockFocus = restock?.enabled ? restock.config.focus : undefined;
-  const train = { on: tt?.enabled === true, target: typeof tt?.config.target_level === "number" ? tt.config.target_level : 300 };
+  const train = {
+    on: tt?.enabled === true,
+    target: typeof tt?.config.target_level === "number" ? tt.config.target_level : 300,
+    share: tt?.config.use_share !== false, // XP Share da Equipe: o mais forte fica de ativo (padrão do worker)
+  };
   let mode: Mode = "gold_xp_drop";
   let warn: string | null = null;
   if (gems?.enabled && gems.config.dry_run === false) {

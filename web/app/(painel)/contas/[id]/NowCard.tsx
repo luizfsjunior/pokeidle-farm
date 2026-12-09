@@ -8,6 +8,7 @@ import { HuntPicker, type HuntHold, type HuntOption } from "@/components/HuntPic
 import type { Alert } from "@/lib/alerts";
 import { dateTime, num } from "@/lib/format";
 import type { Mon } from "@/lib/profile";
+import { memberShare, type TeamShare } from "@/lib/teamShare";
 import { currentMode, MODE_LABEL, ModeForm } from "./FocusCard";
 import type { PluginRow } from "./data";
 
@@ -16,7 +17,7 @@ import type { PluginRow } from "./data";
  * por cima dele (captura de uma espécie ou hunt manual, um de cada vez, que termina e volta ao modo), a hunt e
  * o treino da equipe. Cada linha abre a ação dela.
  */
-export function NowCard({ accountId, plugins, capture, hold, hunts, huntSlug, trainerLevel, enabled, team, activeId, alerts }: {
+export function NowCard({ accountId, plugins, capture, hold, hunts, huntSlug, trainerLevel, enabled, team, activeId, alerts, teamShare }: {
   accountId: string;
   plugins: PluginRow[];
   capture: ActiveCapture | null;
@@ -28,6 +29,7 @@ export function NowCard({ accountId, plugins, capture, hold, hunts, huntSlug, tr
   team: Mon[];
   activeId: number | null;
   alerts?: Alert[];
+  teamShare?: TeamShare;
 }) {
   const mode = currentMode(plugins);
   const hunt = hunts.find((h) => h.slug === huntSlug);
@@ -69,14 +71,66 @@ export function NowCard({ accountId, plugins, capture, hold, hunts, huntSlug, tr
         <span className="now-value">{hunt?.name ?? huntSlug ?? "—"}{hunt && <span className="muted num"> nv {num(hunt.level)}</span>}</span>
       </div>
 
-      {mode.mode === "xp" && mode.train.on && <TrainRow team={team} activeId={activeId} target={mode.train.target} />}
+      {teamShare?.pct != null && teamShare.pct > 0 && <ShareRow share={teamShare} team={team} activeId={activeId} />}
+
+      {mode.mode === "xp" && mode.train.on && (
+        <TrainRow team={team} activeId={activeId} target={mode.train.target}
+          share={teamShare?.pct != null && teamShare.pct > 0 && mode.train.share} />
+      )}
     </section>
   );
 }
 
-/** Quem está treinando e quantos já chegaram no alvo (a mesma regra do plugin team_train). */
-function TrainRow({ team, activeId, target }: { team: Mon[]; activeId: number | null; target: number }) {
+/** XP Share da Equipe: a fatia do jogo e quanto cada um dos 4 fora da luta ganha por hora (última hora de abates). */
+function ShareRow({ share, team, activeId }: { share: TeamShare; team: Mon[]; activeId: number | null }) {
+  const others = team.filter((m) => m.id !== activeId);
+  const each = memberShare(share);
+  return (
+    <details className="now-row">
+      <summary aria-label="XP Share da Equipe: ver por membro">
+        <span className="now-label">XP Share</span>
+        <span className="now-value">
+          +{num(share.pct ?? 0)}% para {others.length} da equipe
+          <span className="muted small"> · {each ? <>+{num(Math.round(each.xpH))} XP/h cada</> : "sem abates na última hora"}</span>
+        </span>
+        <span className="now-action">Ver</span>
+      </summary>
+      <div className="now-body">
+        <ul className="small" style={{ margin: 0, paddingLeft: "1.1rem" }}>
+          {others.map((m) => {
+            const s = memberShare(share, m.xp_level, m.xp_next);
+            return (
+              <li key={m.id}>
+                {m.nickname || m.name || `#${m.id}`} <span className="muted num">nv {num(m.level ?? 0)}</span>
+                {s?.levelsH != null && <span className="muted"> · ~{s.levelsH >= 10 ? num(Math.round(s.levelsH)) : s.levelsH.toFixed(1)} nível/h agora</span>}
+              </li>
+            );
+          })}
+        </ul>
+        <p className="small muted" style={{ margin: ".5rem 0 0" }}>
+          A fatia sai do XP do pokémon ativo e é por cima dos 100% dele. Não soma com o posto da Casa; soma com o item
+          Exp. Share. O nível por hora é no nível de agora: fica mais lento conforme sobe.
+        </p>
+      </div>
+    </details>
+  );
+}
+
+/** Quem está treinando e quantos já chegaram no alvo (a mesma regra do plugin team_train). Com o XP Share da
+ * Equipe, o mais forte fica de ativo e os outros sobem pela fatia. */
+function TrainRow({ team, activeId, target, share }: { team: Mon[]; activeId: number | null; target: number; share?: boolean }) {
   const below = team.filter((m) => (m.level ?? 0) < target);
+  if (share) {
+    return (
+      <div className="now-row now-static">
+        <span className="now-label">Treino</span>
+        <span className="now-value">
+          {below.length ? <>o mais forte caça e a equipe sobe pelo XP Share</> : <>equipe pronta</>}
+          <span className="muted small"> · {team.length - below.length} de {team.length} no {num(target)}</span>
+        </span>
+      </div>
+    );
+  }
   const active = team.find((m) => m.id === activeId);
   const training = active && (active.level ?? 0) < target
     ? active

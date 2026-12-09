@@ -10,7 +10,7 @@ from pokeidle_farm.actions import ActionBlocked, TeamActive, TeamMove
 from pokeidle_farm.events import Translator
 from pokeidle_farm.gamedata import HuntCatalog
 from pokeidle_farm.plugins.base import AccountStateView
-from pokeidle_farm.plugins.team_train import TeamTrainConfig, TeamTrainPlugin
+from pokeidle_farm.plugins.team_train import TeamTrainConfig, TeamTrainPlugin, team_share_pct
 
 from .test_rank_queue import hunt
 
@@ -53,7 +53,7 @@ class _Store:
 
 
 async def _plugin(
-    team, active_id, active_level, *, hunt_slug="alta", xp_focus=False, **cfg
+    team, active_id, active_level, *, hunt_slug="alta", xp_focus=False, catalog=HUNTS, **cfg
 ) -> tuple[TeamTrainPlugin, _Actions]:
     actions = _Actions()
     state = AccountStateView(
@@ -65,7 +65,7 @@ async def _plugin(
         config=TeamTrainConfig(**cfg),
         store=_Store(xp_focus),
         account_id="acc",
-        catalog=HUNTS,
+        catalog=catalog,
     )
     p = TeamTrainPlugin()
     p.now = lambda: NOW
@@ -209,3 +209,39 @@ async def test_never_switches_into_a_hunt_marked_dangerous_for_the_pokemon():
     p.ctx.state.danger[(11, "baixa")] = NOW + timedelta(hours=1)
     await p.check()
     assert a.sent == []
+
+
+SHARE = HuntCatalog.from_welcome(
+    {
+        "t": "welcome",
+        "hunts": [hunt("alta", 158, "Totodile", 260), hunt("baixa", 129, "Magikarp", 8)],
+        "xpShareEquipe": {"pct": 10},
+    }
+)
+
+
+def test_share_pct_reads_the_welcome_rules():
+    assert team_share_pct(SHARE.rules) == 10.0
+    assert team_share_pct(HUNTS.rules) == 0.0
+    assert team_share_pct({"xpShareEquipe": {"pct": "x"}}) == 0.0
+
+
+async def test_with_team_share_the_strongest_stays_active():
+    # sem a fatia trocaria para o de nível 5; com ela, o mais forte caça e a equipe sobe junto
+    _p, a = await _plugin(_team(356, 5, 40), 10, 356, target_level=300, catalog=SHARE)
+    assert a.sent == []
+    (note,) = [d for t, d in a.notes if t == "team_train.share"]
+    assert note["pct"] == 10.0
+
+
+async def test_with_team_share_a_weak_active_goes_back_to_the_strongest():
+    p, a = await _plugin(_team(356, 5, 40), 11, 5, target_level=300, catalog=SHARE)
+    assert a.sent == [{"t": "team.active", "pokemonId": 10}]
+    assert p.ctx.state.train_target == 10
+
+
+async def test_share_can_be_turned_off():
+    _p, a = await _plugin(
+        _team(356, 5, 40), 10, 356, target_level=300, catalog=SHARE, use_share=False
+    )
+    assert a.sent == [{"t": "team.active", "pokemonId": 11}]

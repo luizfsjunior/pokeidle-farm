@@ -66,7 +66,8 @@ export function AccountView() {
           {d && (
             <NowCard accountId={d.account.id} plugins={d.plugins} capture={d.capture} hold={d.hold} hunts={d.huntOptions}
               huntSlug={profile?.hunt_slug ?? null} trainerLevel={profile?.level ?? null} enabled={d.account.enabled}
-              team={profile?.team ?? []} activeId={profile?.active_pokemon_id ?? null} alerts={d.alerts} />
+              team={profile?.team ?? []} activeId={profile?.active_pokemon_id ?? null} alerts={d.alerts}
+              teamShare={d.teamShare} />
           )}
           {d && <PlanCard plan={d.gemsPlan} progress={d.progress} huntSlug={profile?.hunt_slug ?? null} hold={d.hold}
             capture={d.capture} />}

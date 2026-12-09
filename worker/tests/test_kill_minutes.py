@@ -47,10 +47,11 @@ def test_sums_a_minute():
             T0 + timedelta(seconds=30), active_level=31, drops=[{"name": "Pena"}, {"name": "Pedra"}]
         )
     )
-    km.add(kill(T0 + timedelta(seconds=40), active_level=None))
+    km.add(kill(T0 + timedelta(seconds=40), active_level=None, xp_pokemon=50))
     km.add(consumed(T0, 2, 26))
     rows = km.take()
     kills = next(r for r in rows if r["kills"])
+    assert kills["xp_pokemon"] == 50  # a base da fatia do XP Share da Equipe
     assert kills["minute"] == "2026-11-23T10:01:00+00:00"
     assert (kills["kills"], kills["xp"], kills["gold"]) == (3, 300, 125)
     assert (kills["active_level_sum"], kills["kills_leveled"]) == (61, 2)

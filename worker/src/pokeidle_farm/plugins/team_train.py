@@ -10,6 +10,12 @@ conta já está numa hunt segura para ele (nível da hunt <= nível dele + `max_
 marcadas como perigosas pela vigia). Antes, a troca saía na hora e o pokémon fraco morria em loop na
 hunt do forte (20/11: ~1,4 M de ouro em revives numa hora). Sem o foco XP, troca na hora (ninguém
 mais muda a hunt).
+
+XP Share da Equipe (jogo de 08/12): os 4 da equipe que não lutam ganham uma fatia (`pct`, regras do
+welcome `xpShareEquipe`) do XP de cada abate do ativo, por cima dos 100% dele. Com a fatia ligada
+(`use_share`), o plugin deixa de trocar o ativo pelo mais fraco: o mais forte caça na melhor hunt e
+os quatro sobem juntos, enquanto o treinador segue no ritmo cheio. Sem a fatia nas regras (worker
+antigo, ou o jogo tirou), volta a revezar como antes.
 """
 
 from __future__ import annotations
@@ -35,6 +41,17 @@ class TeamTrainConfig(BaseModel):
     confirm_s: float = Field(60.0, gt=0)  # sem o ativo mudar nesse prazo, conta como falha
     # hunt segura para quem vai treinar: nível <= o dele + isto (o mesmo do foco XP)
     max_over_active: int = Field(10, ge=0, le=1000)
+    # XP Share da Equipe: com a fatia do jogo ligada, o mais forte fica de ativo e a equipe sobe junto
+    use_share: bool = True
+
+
+def team_share_pct(rules: Any) -> float:
+    """A fatia do XP Share da Equipe em % (regras do welcome, `xpShareEquipe.pct`); 0 sem ela."""
+    raw = (rules or {}).get("xpShareEquipe") if isinstance(rules, dict) else None
+    pct = raw.get("pct") if isinstance(raw, dict) else None
+    if isinstance(pct, bool) or not isinstance(pct, int | float):
+        return 0.0
+    return max(float(pct), 0.0)
 
 
 class TeamTrainPlugin(Plugin):
@@ -54,6 +71,7 @@ class TeamTrainPlugin(Plugin):
         self._fails = 0
         self._done_noted = False
         self._waiting_noted: tuple[Any, Any] | None = None
+        self._share_noted: float | None = None
         self._xp_focus = await self._xp_focus_on()
         await self.check()
 
@@ -77,6 +95,12 @@ class TeamTrainPlugin(Plugin):
     async def on_event(self, event: Event) -> None:
         await self.check()
 
+    def share_pct(self) -> float:
+        """A fatia do XP Share da Equipe que vale agora (0: desligada aqui ou no jogo)."""
+        if not self.cfg.use_share:
+            return 0.0
+        return team_share_pct(getattr(getattr(self.ctx, "catalog", None), "rules", None))
+
     def choose(self) -> tuple[int | None, str]:
         """(pokémon que deve ser o ativo, motivo). None: o atual está bom."""
         team = [p for p in (self.ctx.state.team or []) if isinstance(p.get("level"), int)]
@@ -87,6 +111,12 @@ class TeamTrainPlugin(Plugin):
         target = self.cfg.target_level
         below = [p for p in team if p["level"] < target]
         in_team = any(p["id"] == aid for p in team)
+        if below and self.share_pct() > 0:
+            # a equipe sobe pela fatia: o mais forte (da equipe ou o ativo de fora) caça
+            best = max(team, key=lambda p: (p["level"], -p["slot"]))
+            if isinstance(alevel, int) and alevel >= best["level"]:
+                return None, "xp_share"
+            return (best["id"] if best["id"] != aid else None), "xp_share"
         if below:
             if in_team and isinstance(alevel, int) and alevel < target:
                 return None, "treinando"
@@ -134,6 +164,16 @@ class TeamTrainPlugin(Plugin):
                 )
                 self._pending = None
         target_id, reason = self.choose()
+        if reason == "xp_share" and self._share_noted != self.share_pct():
+            self._share_noted = self.share_pct()
+            await self.ctx.actions.note(
+                "team_train.share",
+                {
+                    "pct": self._share_noted,
+                    "target_level": self.cfg.target_level,
+                    "team": self._summary(),
+                },
+            )
         # quem treina agora: o escolhido para trocar ou, se o atual está treinando, ele mesmo
         training = (
             target_id if target_id is not None else (active_id if reason == "treinando" else None)

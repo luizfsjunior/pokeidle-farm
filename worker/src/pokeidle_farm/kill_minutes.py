@@ -36,6 +36,7 @@ def _int(value: Any) -> int:
 class _Bucket:
     kills: int = 0
     xp: int = 0
+    xp_pokemon: int = 0  # XP do pokémon ativo (a base da fatia do XP Share da Equipe, 08/12)
     gold: int = 0
     active_level_sum: int = 0
     kills_leveled: int = 0
@@ -81,6 +82,7 @@ class KillMinutes:
         if event.type == "kill":
             b.kills += 1
             b.xp += _int(d.get("xp"))
+            b.xp_pokemon += _int(d.get("xp_pokemon"))
             b.gold += _int(d.get("gold")) + _int(d.get("gold_autosell"))
             level = d.get("active_level")
             if isinstance(level, int) and not isinstance(level, bool):
@@ -126,6 +128,7 @@ class KillMinutes:
                     "part": part,
                     "kills": b.kills,
                     "xp": b.xp,
+                    "xp_pokemon": b.xp_pokemon,
                     "gold": b.gold,
                     "active_level_sum": b.active_level_sum,
                     "kills_leveled": b.kills_leveled,
