@@ -7,9 +7,11 @@ Motivos:
 - `manual`: marcado no painel (tabela `protected_pokemon`);
 - `shiny`: todo shiny, sempre;
 - `equipe`: quem está na equipe (a equipe é a que luta nos bosses);
+- `item`: quem segura um item (hoje, o Exp. Share de 08/12: comprado com diamantes, não vai para o
+  Mercado e vale até no Depot; vender o portador perderia o item);
 - `colecao`: quem está na Coleção do jogo (`automation.pokemonTravado`), que a venda do Depot já não leva.
 
-Os três primeiros são "firmes": nem o painel manda para o Depot sem tirar a marca antes. A Coleção é a
+Os quatro primeiros são "firmes": nem o painel manda para o Depot sem tirar a marca antes. A Coleção é a
 marca que o próprio jogador mexe: mandar para o Depot pelo painel tira esse motivo, e é para isso mesmo.
 """
 
@@ -18,8 +20,8 @@ from __future__ import annotations
 from collections.abc import Iterable, Mapping
 from typing import Any, Literal
 
-Reason = Literal["manual", "shiny", "equipe", "colecao"]
-FIRM: tuple[Reason, ...] = ("manual", "shiny", "equipe")
+Reason = Literal["manual", "shiny", "equipe", "item", "colecao"]
+FIRM: tuple[Reason, ...] = ("manual", "shiny", "equipe", "item")
 
 
 def reasons(
@@ -38,6 +40,8 @@ def reasons(
             out.append("shiny")
         if mon.get("slot") is not None:
             out.append("equipe")
+        if holds_item(mon):
+            out.append("item")
     if pid in set(collection):
         out.append("colecao")
     return out
@@ -58,17 +62,25 @@ def is_protected(
     return bool(got)
 
 
+def holds_item(mon: Mapping[str, Any] | None) -> bool:
+    """Segura um item (`heldItemId` do jogo). O jogo recusa Mercado, sacrifício e oferenda de quem
+    segura o Exp. Share; a venda do Depot por ouro não diz, então o farm não arrisca."""
+    return mon is not None and mon.get("heldItemId") is not None
+
+
 def keeps_out_of_depot(mon: Mapping[str, Any] | None, pid: int, manual: Iterable[int]) -> bool:
-    """Marcado no painel ou shiny: não vai para o Depot (nem pelo painel, nem saindo da equipe). A
-    equipe não entra aqui: quem sai dela já não é da equipe, e quem está nela não é vendido."""
-    return bool({"manual", "shiny"} & set(reasons(mon, pid, manual=manual)))
+    """Marcado no painel, shiny ou segurando item: não vai para o Depot (nem pelo painel, nem saindo
+    da equipe). A equipe não entra aqui: quem sai dela já não é da equipe, e quem está nela não é
+    vendido."""
+    return bool({"manual", "shiny", "item"} & set(reasons(mon, pid, manual=manual)))
 
 
 def needs_mirror(
     mons: Mapping[Any, Mapping[str, Any]], manual: Iterable[int], collection: Iterable[int]
 ) -> list[int]:
     """Protegidos firmes fora da equipe que ainda não estão na Coleção do jogo: a venda do Depot (a
-    nossa e a Auto Venda do jogo) levaria. Os shiny primeiro, depois os manuais, por id."""
+    nossa e a Auto Venda do jogo) levaria. Os shiny primeiro, depois quem segura item, depois os
+    manuais, por id."""
     coll = set(collection)
     man = set(manual)
     out: list[tuple[int, int]] = []
@@ -78,8 +90,10 @@ def needs_mirror(
             continue
         if mon.get("shiny"):
             out.append((0, pid))
-        elif pid in man:
+        elif holds_item(mon):
             out.append((1, pid))
+        elif pid in man:
+            out.append((2, pid))
     return [pid for _, pid in sorted(out)]
 
 
