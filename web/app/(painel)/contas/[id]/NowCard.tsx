@@ -81,14 +81,14 @@ export function NowCard({ accountId, plugins, capture, hold, hunts, huntSlug, tr
   );
 }
 
-/** XP Share da Equipe: a fatia do jogo e quanto cada um dos 4 fora da luta ganha por hora (última hora de abates). */
+/** Exp. Share da Equipe: a fatia do jogo e quanto cada um dos 4 fora da luta ganha por hora (última hora de abates). */
 function ShareRow({ share, team, activeId }: { share: TeamShare; team: Mon[]; activeId: number | null }) {
   const others = team.filter((m) => m.id !== activeId);
   const each = memberShare(share);
   return (
     <details className="now-row">
-      <summary aria-label="XP Share da Equipe: ver por membro">
-        <span className="now-label">XP Share</span>
+      <summary aria-label="Exp. Share da Equipe: ver por membro">
+        <span className="now-label">Exp. Share</span>
         <span className="now-value">
           +{num(share.pct ?? 0)}% para {others.length} da equipe
           <span className="muted small"> · {each ? <>+{num(Math.round(each.xpH))} XP/h cada</> : "sem abates na última hora"}</span>
@@ -116,7 +116,7 @@ function ShareRow({ share, team, activeId }: { share: TeamShare; team: Mon[]; ac
   );
 }
 
-/** Quem está treinando e quantos já chegaram no alvo (a mesma regra do plugin team_train). Com o XP Share da
+/** Quem está treinando e quantos já chegaram no alvo (a mesma regra do plugin team_train). Com o Exp. Share da
  * Equipe, o mais forte fica de ativo e os outros sobem pela fatia. */
 function TrainRow({ team, activeId, target, share }: { team: Mon[]; activeId: number | null; target: number; share?: boolean }) {
   const below = team.filter((m) => (m.level ?? 0) < target);
@@ -125,7 +125,7 @@ function TrainRow({ team, activeId, target, share }: { team: Mon[]; activeId: nu
       <div className="now-row now-static">
         <span className="now-label">Treino</span>
         <span className="now-value">
-          {below.length ? <>o mais forte caça e a equipe sobe pelo XP Share</> : <>equipe pronta</>}
+          {below.length ? <>o mais forte caça e a equipe sobe pelo Exp. Share</> : <>equipe pronta</>}
           <span className="muted small"> · {team.length - below.length} de {team.length} no {num(target)}</span>
         </span>
       </div>

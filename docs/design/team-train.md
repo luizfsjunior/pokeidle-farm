@@ -33,16 +33,16 @@ O foco XP (`gems`) **replaneja quando o ativo muda** (`gems.plan` com `reason: a
 para uma hunt que ele aguenta. O worker passou a enxergar a equipe: o tradutor guarda o `slot` de cada pokémon e a
 sessão copia para `state.team`.
 
-## XP Share da Equipe (09/12)
+## Exp. Share da Equipe (09/12)
 
-O jogo de 08/12 deu a todos o **XP Share da Equipe**: os 4 da equipe que não lutam ganham `pct`% do XP de cada abate
+O jogo de 08/12 deu a todos o **Exp. Share da Equipe**: os 4 da equipe que não lutam ganham `pct`% do XP de cada abate
 do ativo, por cima dos 100% dele (regras do welcome, `xpShareEquipe.pct`, guardadas em `game_catalog` 'regras').
 Com a fatia nas regras, o `team_train` (`use_share`, padrão sim) **não reveza mais**: o mais forte fica de ativo na
 melhor hunt, o treinador segue no ritmo cheio e os quatro sobem juntos. Evento `team_train.share {pct, team}` uma
 vez. Sem a fatia (ou `use_share: false`), volta ao revezamento abaixo.
 
 O worker soma o XP do pokémon ativo por minuto (`kill_minute.xp_pokemon`) e o card **Fazendo agora** mostra a linha
-**XP Share**: a fatia, o XP/h de cada membro na última hora e quantos níveis por hora isso dá no nível de agora.
+**Exp. Share**: a fatia, o XP/h de cada membro na última hora e quantos níveis por hora isso dá no nível de agora.
 
 ## Painel
 

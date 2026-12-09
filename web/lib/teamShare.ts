@@ -1,7 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 
 /**
- * XP Share da Equipe (jogo de 08/12): os 4 da equipe que não lutam ganham `pct`% do XP de cada abate do pokémon
+ * Exp. Share da Equipe (jogo de 08/12): os 4 da equipe que não lutam ganham `pct`% do XP de cada abate do pokémon
  * ativo, por cima dos 100% dele. A fatia vem das regras do welcome (game_catalog 'regras'.xpShareEquipe) e a base
  * é o XP do pokémon ativo somado por minuto em kill_minute.xp_pokemon (worker, kill_minutes.py).
  */
