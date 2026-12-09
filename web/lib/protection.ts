@@ -4,14 +4,15 @@ import type { CollectionMon } from "@/lib/collection";
 /**
  * Pokémon protegidos (épico C1, docs/design/protegidos-e-bosses.md): nenhuma automação vende, manda para o
  * Depot, oferece, sacrifica ou troca. A mesma regra do worker (worker/src/pokeidle_farm/protection.py):
- * marcado aqui no painel, shiny, na equipe ou na Coleção do jogo. Só a marca manual fica na tabela
+ * marcado aqui no painel, shiny, na equipe, segurando item ou na Coleção do jogo. Só a marca manual fica na tabela
  * `protected_pokemon`; o painel grava e apaga direto (RLS do dono) e o worker relê em até 1 minuto.
  */
-export type Reason = "manual" | "shiny" | "equipe" | "colecao";
+export type Reason = "manual" | "shiny" | "equipe" | "item" | "colecao";
 export const REASON_PT: Record<Reason, string> = {
   manual: "marcado no painel",
   shiny: "shiny",
   equipe: "na equipe",
+  item: "segurando item (Exp. Share)",
   colecao: "na Coleção do jogo",
 };
 
@@ -35,11 +36,14 @@ export function reasonsOf(m: CollectionMon, manual: Set<number> | undefined): Re
   if (manual?.has(m.id)) out.push("manual");
   if (m.shiny) out.push("shiny");
   if (m.slot != null) out.push("equipe");
+  if (m.held_item_id != null) out.push("item");
   if (m.in_collection) out.push("colecao");
   return out;
 }
 
-/** Shiny ou marcado no painel: nem o painel manda para o Depot (a Coleção é a marca que você mesmo mexe). */
-export const keepsOutOfDepot = (m: CollectionMon, manual: Set<number> | undefined) => !!m.shiny || !!manual?.has(m.id);
+/** Shiny, segurando item ou marcado no painel: nem o painel manda para o Depot (a Coleção é a marca que você
+ * mesmo mexe). */
+export const keepsOutOfDepot = (m: CollectionMon, manual: Set<number> | undefined) =>
+  !!m.shiny || m.held_item_id != null || !!manual?.has(m.id);
 
 export const reasonsText = (rs: Reason[]) => rs.map((r) => REASON_PT[r]).join(", ");

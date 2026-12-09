@@ -31,6 +31,18 @@ def test_reasons_cover_manual_shiny_team_and_collection():
     assert reasons(None, 9, manual=[9]) == ["manual"]  # marcado mas fora do perfil ainda
 
 
+def test_holding_an_item_protects_and_keeps_out_of_depot():
+    """Exp. Share (08/12): quem segura item não é vendido nem vai para o Depot."""
+    mon = {"slot": None, "heldItemId": 70050}
+    assert reasons(mon, 4) == ["item"]
+    assert is_protected(mon, 4, firm_only=True)
+    assert keeps_out_of_depot(mon, 4, ())
+    assert not keeps_out_of_depot({"slot": None, "heldItemId": None}, 4, ())
+    mons = {"5": {"slot": None}, "4": mon, "7": {"shiny": True}, "9": {"slot": None}}
+    assert needs_mirror(mons, {9}, ()) == [7, 4, 9]
+    assert needs_mirror(mons, (), {4}) == [7]
+
+
 def test_is_protected_firm_only_ignores_the_collection():
     mon = {"slot": None}
     assert is_protected(mon, 3, collection={3})
