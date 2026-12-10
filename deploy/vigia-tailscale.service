@@ -1,0 +1,7 @@
+[Unit]
+Description=Vigia do Tailscale (reinicia o tailscaled se a saída pelo celular parar)
+After=tailscaled.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/vigia-tailscale.sh
