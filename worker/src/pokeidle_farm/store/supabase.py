@@ -10,12 +10,18 @@ from datetime import UTC, datetime, timedelta
 from typing import Any
 from uuid import UUID
 
+from postgrest.types import ReturnMethod
 from supabase import AsyncClient, acreate_client
 
 from .base import AccountRecord, CommandRecord, HuntStats, TokenRecord
 
 # chave primária de kill_minute (supabase/migrations/20261123120000_kill_minute.sql)
 KILL_MINUTE_KEY = "account_id,session_id,minute,hunt_slug,active_species_id,season,part"
+
+# Gravações pedem `return=minimal`: o padrão do supabase-py é devolver as linhas gravadas, e essa
+# resposta conta como egress do Supabase (5 GB/mês no plano grátis). Em 10/12 o eco das gravações
+# (events, account_profile, account_pokemon...) era ~110 MB/dia e a cota do mês estourou.
+MIN = ReturnMethod.minimal
 
 
 class SupabaseStore:
@@ -64,7 +70,7 @@ class SupabaseStore:
     async def set_status(self, account_id: UUID, status: str) -> None:
         await (
             self._db.table("accounts")
-            .update({"status": status})
+            .update({"status": status}, returning=MIN)
             .eq("id", str(account_id))
             .execute()
         )
@@ -73,7 +79,7 @@ class SupabaseStore:
         if rows:
             await (
                 self._db.table("events")
-                .upsert(rows, on_conflict="id", ignore_duplicates=True)
+                .upsert(rows, on_conflict="id", ignore_duplicates=True, returning=MIN)
                 .execute()
             )
 
@@ -81,7 +87,7 @@ class SupabaseStore:
         if rows:
             await (
                 self._db.table("kill_minute")
-                .upsert(rows, on_conflict=KILL_MINUTE_KEY, ignore_duplicates=True)
+                .upsert(rows, on_conflict=KILL_MINUTE_KEY, ignore_duplicates=True, returning=MIN)
                 .execute()
             )
 
@@ -125,7 +131,7 @@ class SupabaseStore:
     async def set_account_enabled(self, account_id: UUID, enabled: bool) -> None:
         await (
             self._db.table("accounts")
-            .update({"enabled": enabled})
+            .update({"enabled": enabled}, returning=MIN)
             .eq("id", str(account_id))
             .execute()
         )
@@ -144,6 +150,7 @@ class SupabaseStore:
                     "updated_at": datetime.now(UTC).isoformat(),
                 },
                 on_conflict="account_id,plugin",
+                returning=MIN,
             )
             .execute()
         )
@@ -201,7 +208,9 @@ class SupabaseStore:
 
     async def save_market_prices(self, rows: list[dict[str, Any]]) -> None:
         for i in range(0, len(rows), 1000):
-            await self._db.table("market_prices").upsert(rows[i : i + 1000]).execute()
+            await (
+                self._db.table("market_prices").upsert(rows[i : i + 1000], returning=MIN).execute()
+            )
 
     async def latest_item_prices(self) -> dict[str, dict[str, Any]]:
         last = await (
@@ -265,7 +274,7 @@ class SupabaseStore:
         return {r["item_id"]: r["name"] for r in res.data or []}
 
     async def upsert_account_profile(self, row: dict[str, Any]) -> None:
-        await self._db.table("account_profile").upsert(row).execute()
+        await self._db.table("account_profile").upsert(row, returning=MIN).execute()
 
     async def sync_account_pokemon(
         self,
@@ -279,7 +288,7 @@ class SupabaseStore:
         aid = str(account_id)
         if upsert:
             for i in range(0, len(upsert), 500):
-                await table.upsert(upsert[i : i + 500]).execute()
+                await table.upsert(upsert[i : i + 500], returning=MIN).execute()
         if full:
             keep = {int(r["pokemon_id"]) for r in upsert}
             res = await table.select("pokemon_id").eq("account_id", aid).execute()
@@ -288,7 +297,7 @@ class SupabaseStore:
             ]
         for i in range(0, len(delete), 200):
             await (
-                table.delete()
+                table.delete(returning=MIN)
                 .eq("account_id", aid)
                 .in_("pokemon_id", delete[i : i + 200])
                 .execute()
@@ -325,7 +334,7 @@ class SupabaseStore:
 
     async def save_market_asks(self, rows: list[dict[str, Any]]) -> None:
         if rows:
-            await self._db.table("market_asks").upsert(rows).execute()
+            await self._db.table("market_asks").upsert(rows, returning=MIN).execute()
 
     async def latest_asks(self) -> dict[int, dict[str, Any]]:
         since = (datetime.now(UTC) - timedelta(hours=6)).isoformat()
@@ -352,7 +361,8 @@ class SupabaseStore:
                     "etag": etag,
                     "content": content,
                     "updated_at": datetime.now(UTC).isoformat(),
-                }
+                },
+                returning=MIN,
             )
             .execute()
         )
@@ -366,7 +376,8 @@ class SupabaseStore:
                     "version": version,
                     "data": data,
                     "updated_at": datetime.now(UTC).isoformat(),
-                }
+                },
+                returning=MIN,
             )
             .execute()
         )
