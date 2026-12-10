@@ -123,6 +123,18 @@ vazio. O jogo **nunca** pode ver o IP da máquina, por isso a trava do passo 5.
    mostra a operadora do celular.
 7. **Nunca** rode `tailscale set --exit-node=` para "desfazer" com o worker ligado nem rode o worker fora do
    Docker nessa máquina: a trava só vale para containers.
+8. **Vigia do Tailscale.** Quando o celular troca de rede (Wi-Fi de casa → 4G, troca de IP de madrugada), o
+   `tailscaled` da máquina do worker pode ficar preso: o worker segue vivo, mas sem rede (`Temporary failure in
+   name resolution`, `ConnectTimeout`) e só volta quando o `tailscaled` reinicia. Foi assim em 04/12, 09/12 e
+   10/12. O vigia testa a saída pela `tailscale0` a cada minuto e, depois de 3 falhas seguidas, reinicia o
+   `tailscaled` (no máximo uma vez a cada 10 min). Não mexe no exit node.
+   ```bash
+   cd pokeidle-farm && git pull
+   install -m 755 deploy/vigia-tailscale.sh /usr/local/sbin/
+   cp deploy/vigia-tailscale.service deploy/vigia-tailscale.timer /etc/systemd/system/
+   systemctl daemon-reload && systemctl enable --now vigia-tailscale.timer
+   journalctl -t vigia-tailscale -f   # o que ele fez
+   ```
 
 O worker também confere o IP antes de cada conexão (ADR 0015): no log, `IP de saída não confirmado; não
 conectei` ou `IP de saída de datacenter; não conectei` quer dizer que ele esperou em vez de arriscar.
