@@ -344,6 +344,10 @@ class AccountSession:
             if isinstance(msg, GameError):
                 self._raise_for_error(msg)
                 continue
+            if isinstance(msg, SessionRenewed):
+                # o jogo pode renovar logo após o hello, antes do welcome
+                await self._save_renewed_token(msg)
+                continue
             if isinstance(msg, Welcome):
                 self._apply_state(msg)
                 self._load_catalog(raw)
@@ -355,7 +359,9 @@ class AccountSession:
                     self._copy_progress()
                     await self.bus.publish(ev)
                 return
-            # frames antes do welcome são ignorados (comportamento da referência)
+            # frames antes do welcome são ignorados (comportamento da referência), mas ficam no
+            # log para descobrir em que momento o jogo manda sessao.renovada
+            log.info("[%s] frame antes do welcome ignorado: t=%s", self.account.nick, msg.t)
 
     async def _on_ready(self, ws: ClientConnection) -> None:
         self._backoff = self.settings.reconnect_min_s
@@ -401,13 +407,7 @@ class AccountSession:
                 return
             msg, raw = codec.decode(frame)
             if isinstance(msg, SessionRenewed):
-                # grava o token novo ANTES de qualquer outra coisa
-                device = await self.store.get_token(self.account.id)
-                await self.store.set_token(
-                    self.account.id, msg.token, device.device_id if device else ""
-                )
-                await self.bus.publish(self._translator.system("session.token_renewed"))
-                log.info("[%s] token renovado e salvo", self.account.nick)
+                await self._save_renewed_token(msg)
                 continue
             if isinstance(msg, GameError):
                 self._raise_for_error(msg)
@@ -430,6 +430,13 @@ class AccountSession:
             self.state_view.hunt_slug = self._translator.hunt_slug
             for ev in events:
                 await self.bus.publish(ev)
+
+    async def _save_renewed_token(self, msg: SessionRenewed) -> None:
+        """Grava o token novo ANTES de qualquer outra coisa; sem isso o antigo vence."""
+        device = await self.store.get_token(self.account.id)
+        await self.store.set_token(self.account.id, msg.token, device.device_id if device else "")
+        await self.bus.publish(self._translator.system("session.token_renewed"))
+        log.info("[%s] token renovado e salvo", self.account.nick)
 
     # --- tratamento de erros e fechamento -----------------------------------
 
