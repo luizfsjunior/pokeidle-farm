@@ -71,6 +71,26 @@ async def test_token_renewal_is_saved(fake_game, make_session, store, account):
     assert "TOKEN-NOVO" not in json.dumps(store.events)
 
 
+async def test_token_renewal_before_welcome_is_saved(fake_game, make_session, store, account):
+    """O jogo pode renovar o token logo após o hello, antes do welcome: não pode ser descartado."""
+
+    async def script(ws, hello, n):
+        await ws.send('{"t":"sessao.renovada","token":"TOKEN-NOVO"}')
+        await ws.send(welcome())
+        await keep_open(ws)
+
+    game = await fake_game(script)
+    session = make_session(game.url)
+    task = asyncio.create_task(session.run())
+    await wait_until(lambda: store.tokens[account.id].token == "TOKEN-NOVO")
+    assert store.tokens[account.id].device_id == "dev-123"
+    await wait_until(lambda: session.state is State.READY)
+    await wait_until(lambda: "session.token_renewed" in types(store))
+    session.stop()
+    await task
+    assert "TOKEN-NOVO" not in json.dumps(store.events)
+
+
 async def test_invalid_session_needs_login_without_retry(fake_game, make_session, store, account):
     async def script(ws, hello, n):
         await ws.send('{"t":"erro","chave":"auth.sessaoInvalida"}')
